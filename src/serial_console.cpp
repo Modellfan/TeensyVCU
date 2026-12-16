@@ -184,6 +184,12 @@ static String bms_dtc_to_string(BMS::DTC_BMS dtc) {
         if (dtc & BMS::DTC_BMS_SHUNT_FAULT) {
             errorString += "SHUNT_FAULT, ";
         }
+        if (dtc & BMS::DTC_BMS_PACK_VOLTAGE_MISMATCH) {
+            errorString += "PACK_VOLTAGE_MISMATCH, ";
+        }
+        if (dtc & BMS::DTC_BMS_PACK_VOLTAGE_INVALID) {
+            errorString += "PACK_VOLTAGE_INVALID, ";
+        }
         errorString.remove(errorString.length() - 2);
     }
     return errorString;
@@ -331,9 +337,11 @@ void print_console_help() {
 void print_pack_status() {
     print_uptime_line();
     console.printf("Pack Voltage: %3.3fV, Lowest Cell: %3.3fV, Highest Cell: %3.3fV\n",
-                   batteryPack.get_pack_voltage(),
+                   battery_manager.get_pack_voltage(),
                    batteryPack.get_lowest_cell_voltage(),
                    batteryPack.get_highest_cell_voltage());
+    console.printf("Pack Voltage Source: U1, Valid: %d, CMU Sum (OPERATING modules): %.3fV\n",
+                   battery_manager.is_pack_voltage_valid(), batteryPack.get_pack_voltage());
     console.printf("Lowest Temp: %.1fC, Highest Temp: %.1fC, Avg Temp: %.1fC\n",
                    batteryPack.get_lowest_temperature(),
                    batteryPack.get_highest_temperature(),

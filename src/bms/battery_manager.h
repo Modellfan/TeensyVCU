@@ -34,6 +34,8 @@ public:
         DTC_BMS_PACK_FAULT = 1 << 2,
         DTC_BMS_CONTACTOR_FAULT = 1 << 3,
         DTC_BMS_SHUNT_FAULT = 1 << 4,
+        DTC_BMS_PACK_VOLTAGE_MISMATCH = 1 << 5,
+        DTC_BMS_PACK_VOLTAGE_INVALID = 1 << 6,
     } DTC_BMS;
 
     enum VehicleState
@@ -79,6 +81,8 @@ public:
     float get_max_charge_current() const { return max_charge_current; }
     float get_max_discharge_current() const { return max_discharge_current; }
     float get_soc() const { return soc; }
+    float get_pack_voltage() const { return shunt.u1_V(); }
+    bool is_pack_voltage_valid() const { return shunt.u1_valid(); }
     float get_soc_ocv_lut() const { return soc_ocv_lut; }
     float get_soc_coulomb_counting() const { return soc_coulomb_counting; }
     float get_current_limit_peak_discharge() const { return current_limit_peak_discharge; }
@@ -190,6 +194,10 @@ private:
 
     //         // State maschine updating
     void update_state_machine();
+    void update_pack_voltage_diagnostics();
+    bool cmu_voltage_reference_ready = false;
+    bool voltage_mismatch_pending = false;
+    uint32_t voltage_mismatch_start_ms = 0;
 
     // Helper functions
     void send_message(CANMessage *frame); // Send out CAN message

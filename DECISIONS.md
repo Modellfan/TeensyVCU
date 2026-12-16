@@ -50,6 +50,15 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** Changing the SDO node ID would move the conflict and require device configuration changes. Disabling SDO filters would break diagnostics and would not remove the BMS's conflicting transmission.
 - **Consequences:** Update diagnostic DBCs/receivers together with the sender. Zombie-Slave's SDO registrations remain unchanged; its BMS parser has no consumer for the supplementary telemetry, so adding an unused hardware filter or new control behaviour is unnecessary. Actual vehicle reception remains to be checked.
 
+## BMS-DEC-008 – U1 pack-voltage source with separate CMU cross-check (#122)
+- **Status:** accepted (owner reviewed and approved, 2026-12-16)
+- **Requirements:** BMS-REQ-012, -025; BUG-39.
+- **Decision:** Use IVT-S U1 for CAN pack voltage and HMI power. Keep the existing available-module sum for diagnostics; compare after first pack OPERATING, even if modules later fault. U1 has independent status/range/freshness checks. Retain the last accepted numeric value with explicit invalid DTC rather than transmit an undocumented sentinel or fall back to a partial CMU sum. Defaults and DTC semantics live in the CAN specification / settings.
+- **Alternatives:** The old available-module sum under-reports physical series voltage on CMU loss. A CMU fallback reintroduces that failure. A new numeric sentinel would require every consumer to change its numeric decoder.
+- **Consequences:** No new BMS control reaction from these bits; downstream software may treat any DTC as a fault (Zombie-Slave already does). Missing comparison inputs reset pending debounce but preserve a confirmed mismatch until agreement can actually be checked. Fresh zero volts is a valid raw U1 measurement, separate from HV-monitor precharge validity. U2 remains the DC-link/precharge measurement and is not expected to match before precharge.
+- **Timing:** Use a direct absolute comparison with tolerance and a configurable debounce timer. Nominal CMU staggering is much shorter than the configured debounce. A history buffer would add state and tuning complexity without resolving CAN backlog; it is unnecessary for this diagnostic. Continuous load changes can still cause disagreement; tuning requires vehicle review. Raising tolerance above an entire module voltage would hide the reported symptom.
+- **Limits:** This addresses voltage reporting/diagnostics, not why the vehicle loses CMUs. Wiring, CAN reader throughput and other channels' freshness (#117) remain open. No SIL/hardware verification for this change at the owner's request.
+
 ## Test infrastructure
 
 ## XIL-DEC-001 – SIL by compiling the unchanged firmware for the PC

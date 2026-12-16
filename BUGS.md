@@ -59,6 +59,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
 | BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
 | BUG-38 | high | Contactor telemetry overlaps OpenInverter SDO node 1; fixed, owner approved 2026-12-16 | SIL TC-CAN-08 (see dated entry below) | [#124](https://github.com/Modellfan/TeensyVCU/issues/124) |
+| BUG-39 | critical | CMU loss silently lowers reported pack voltage; U1 source/comparison prepared for review, vehicle cause still open | code inspection, target build; no new SIL | [#122](https://github.com/Modellfan/TeensyVCU/issues/122) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -67,6 +68,12 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 ---
 
 ## Critical
+
+### BUG-39 – Vehicle module loss reduces reported pack voltage (#122)
+- **Added:** 2026-12-16, separate from the historical review above.
+- **Evidence:** #122 records one/two module-voltage deficits in vehicle logs. `BatteryPack::get_pack_voltage()` sums only OPERATING modules; `BMS::send_battery_status_message()` formerly transmitted that partial sum. This confirms the reporting mechanism, not the cause of the module faults.
+- **Reporting fix:** U1 becomes CAN/HMI voltage source (owner confirmed); independent U1 quality and voltage-mismatch DTCs per BMS-DEC-008 and the CAN specification. Console shows U1 quality and the available-module sum. Diagnostic defaults were owner-approved 2026-12-16.
+- **Status:** reporting/diagnostics implemented and owner-approved 2026-12-16; target build passed 2026-12-16, no new functional/hardware evidence. Issue stays open for CMU drop-out diagnosis, wiring and CAN load investigations. No SIL run per owner request.
 
 ### BUG-01 – Current limits are always 0 A in normal operation
 - **Where:** `src/bms/battery_manager.cpp:26-27` (init 0), `:177-178` (only written in FAULT),

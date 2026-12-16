@@ -53,6 +53,19 @@ The dashboard's **Tests** tab runs the same suite (grouped by the table below) a
 
 ## 3. Run
 
+2026-12-16 (#122): BMS-REQ-012/-025 changed to U1 pack voltage and debounced
+CMU-sum diagnostics. Pending functional cases: module loss leaves CAN voltage
+at U1; partial startup, short/extended/remote/status-bad/negative/out-of-range U1,
+U1 age boundary and recovery; mismatch threshold/debounce, negative feedback open,
+module loss after first OPERATING, comparison loss and confirmed-DTC clearing.
+The direct comparison also needs short staggered 50-V load-step cases, debounce
+cancellation and persistent-offset recovery. CAN backlog and continuous wide
+voltage swings remain limitations; numeric defaults were owner-approved but are not vehicle-validated.
+Only target compilation is checked in this change; no SIL/hardware run per owner
+request. Historic test results above do not verify these new criteria.
+`platformio run -e teensy41` passed on 2026-12-16. Both downstream DBCs loaded in
+cantools strict mode with the new DTC labels. These checks do not prove behaviour.
+
 Issue #124 adds **TC-CAN-08** (`xil/teensy_bms/tests/test_contactor_telemetry.py`)
 to BMS-REQ-012: real firmware transmission on the dedicated contactor telemetry ID,
 standard frame/DLC, 100-ms cycle, exact state/DTC/flag payloads in OPEN, CLOSED,

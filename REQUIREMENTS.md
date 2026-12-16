@@ -120,8 +120,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-012 – BMS status messages
 - **Type:** interface · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must send 0x41A…0x41E with the content, scaling, sign convention (Q-05), CRC and 4-bit counter of `CAN_Message_Packing.md`; 0x41A…0x41C every 100 ms, 0x41D/0x41E every 1000 ms (Q-06). Values that are not available (no module OPERATING, shunt fault) are sent as a defined "not available" value, never as wrapped numbers.
-- **Acceptance:** 2 s trace: cycle times ± 10 %, all CRCs valid, counters continuous; pack voltage = sum of cells ± 0.5 V; with all CMUs silent no temperature > 127 °C or cell voltage > max.
+- **Requirement:** The BMS must send 0x41A…0x41E with the content, scaling, sign convention (Q-05), CRC and 4-bit counter of `CAN_Message_Packing.md`; 0x41A…0x41C every 100 ms, 0x41D/0x41E every 1000 ms (Q-06). Pack voltage comes from IVT-S U1 (owner decision 2026-12-16, #122), independent of CMU availability. Other unavailable values are sent as defined "not available" values, never wrapped numbers.
+- **Acceptance:** 2 s trace: cycle times ± 10 %, all CRCs valid, counters continuous; pack voltage matches the latest accepted U1 within CAN quantisation (0.1 V), including after module loss; with all CMUs silent no temperature > 127 °C or cell voltage > max.
+- **U1 validity (implemented, owner approved 2026-12-16):** Accept only status-good, standard data frames with nonnegative U1 within the documented CAN range; retain the last accepted value (initial 0) and flag it invalid when unavailable, status/range invalid or older than 100 ms (owner-approved default). No CMU fallback. HMI power uses the same source and skips samples while U1 is invalid. No new automatic fault reaction is specified here.
+- **#122 evidence:** code inspection and target build only; no new SIL/hardware evidence. Existing TC-CAN-03 checks normal voltage, but does not prove module-loss or U1-validity behaviour.
 - **Implementation:** content/CRC/counter yes; sign (BUG-08), cycle of 0x41D/0x41E (BUG-21) and sentinel values (BUG-12) deviate.
 - **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04, TC-CAN-05 fail.
 - **Issue #124 extension (implemented, owner reviewed and approved 2026-12-16):** Supplementary contactor telemetry must use the dedicated identifier and unchanged payload defined in `CAN_Message_Packing.md`, outside OpenInverter SDO request/reply identifiers. No copy may be sent on the old SDO-conflicting identifier.
@@ -217,6 +219,13 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Requirement:** A blocked main loop must be detected within 150 ms (value from the archive in `settings.h`) and lead to a reset with coils off.
 - **Implementation:** disabled (BUG-28).
 - **Evidence:** none. **Open:** Q-27.
+
+### BMS-REQ-025 – Diagnose U1 versus CMU voltage sum (#122)
+- **Type:** diagnostics · **Priority:** must · **Status:** implemented (owner reviewed and approved 2026-12-16; not functionally verified)
+- **Requirement:** Compare U1 against the sum of OPERATING CMU module voltages and report a dedicated DTC for sustained disagreement. Preserve the comparison after CMU loss once a complete pack was available; suppress it during initial partial population or when U1/negative-contactor prerequisites are unavailable.
+- **Acceptance:** No mismatch before first pack OPERATING. With valid U1 and negative feedback closed, an absolute U1-to-available-CMU-sum difference above tolerance continuously for the debounce time sets the DTC within the next 100-ms task. A shorter excursion does not. A valid difference within tolerance clears it and cancels pending timing. Missing prerequisites cancel pending timing but preserve a confirmed mismatch. Module loss changes the diagnostic sum, not the transmitted U1 voltage. Numeric defaults and timing rationale are in the CAN specification / settings.
+- **Reaction:** Diagnostic bits alone do not change BMS state, limits or contactor commands; receiver DTC policies are documented in the CAN interface.
+- **Evidence:** not functionally verified; no SIL run at owner's request. Threshold, debounce, invalid-value and clearing policies were owner-approved 2026-12-16; vehicle validation remains open.
 
 ## Not covered (scope question Q-29)
 Battery heating/cooling control, charger communication, insulation monitoring, multiple parallel packs (described in the old `bms-functional-spec.md` of another project) – no requirement until the owner confirms the scope.

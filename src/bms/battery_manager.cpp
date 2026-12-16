@@ -111,6 +111,7 @@ void BMS::Task10Ms()
 
 void BMS::Task100Ms()
 {
+    update_pack_voltage_diagnostics();
     update_state_machine();
     send_battery_status_message();
 }
@@ -140,6 +141,52 @@ void BMS::Monitor100Ms()
 // ###############################################################################################################################################################################
 //   BMS State Machine
 // ###############################################################################################################################################################################
+
+// Use U1 as pack voltage and cross-check it against the available CMU sum.
+// CMUs are polled sequentially (104 ms per round), so load changes can produce
+// temporary differences. Set the mismatch DTC only after the configured tolerance
+// is exceeded continuously for the debounce time; agreement clears it.
+// Compare only after the pack was operating, with valid U1 and negative feedback
+// closed. Missing prerequisites cancel the timer but preserve a confirmed DTC.
+// U1 validity has its own DTC; these diagnostics alone do not control contactors.
+void BMS::update_pack_voltage_diagnostics()
+{
+    const bool u1_valid = is_pack_voltage_valid();
+    if (u1_valid)
+        dtc = static_cast<DTC_BMS>(dtc & ~DTC_BMS_PACK_VOLTAGE_INVALID);
+    else
+        dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_PACK_VOLTAGE_INVALID);
+
+    // Wait for the first complete pack; retain comparison after a module drops out.
+    if (batteryPack.getState() == BatteryPack::OPERATING)
+        cmu_voltage_reference_ready = true;
+
+    if (!u1_valid || !cmu_voltage_reference_ready ||
+        !contactorManager.isNegativeContactorClosed())
+    {
+        voltage_mismatch_pending = false;
+        return; // An unavailable comparison cannot clear a confirmed mismatch.
+    }
+
+    const float difference = std::fabs(get_pack_voltage() - batteryPack.get_pack_voltage());
+    if (difference <= BMS_PACK_VOLTAGE_MISMATCH_V)
+    {
+        voltage_mismatch_pending = false;
+        dtc = static_cast<DTC_BMS>(dtc & ~DTC_BMS_PACK_VOLTAGE_MISMATCH);
+        return;
+    }
+
+    const uint32_t now = millis();
+    if (!voltage_mismatch_pending)
+    {
+        voltage_mismatch_pending = true;
+        voltage_mismatch_start_ms = now;
+    }
+    if (static_cast<uint32_t>(now - voltage_mismatch_start_ms) >=
+        BMS_PACK_VOLTAGE_MISMATCH_TIME_MS)
+        dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_PACK_VOLTAGE_MISMATCH);
+    // These diagnostic bits alone do not command contactors or change BMS state.
+}
 
 void BMS::update_state_machine()
 {
@@ -234,14 +281,14 @@ void BMS::update_energy_metrics() //FOr HMI
     const unsigned long delta_ms = now_ms - last_sample_ms;
     last_sample_ms = now_ms;
 
-    if (delta_ms == 0)
+    if (delta_ms == 0 || !is_pack_voltage_valid())
     {
         return;
     }
 
     const float dt = static_cast<float>(delta_ms) / 1000.0f;
 
-    const float voltage = batteryPack.get_pack_voltage();
+    const float voltage = get_pack_voltage();
     const float current = param::current;
     const float power_w = voltage * current; // instantaneous power
     last_instantaneous_power_w = power_w;
@@ -535,7 +582,8 @@ void BMS::send_battery_status_message()
 
     msg.id = BMS_MSG_VOLTAGE;
     msg.len = 8;
-    uint16_t pack_v = (uint16_t)(batteryPack.get_pack_voltage() * 10.0f);
+    // Last good U1 (initially zero); invalid/stale data is flagged in 0x41C byte 5.
+    uint16_t pack_v = static_cast<uint16_t>(get_pack_voltage() * 10.0f);
     uint16_t pack_i = (uint16_t)((param::current * 10.0f) + 5000.0f);
     msg.data[0] = pack_v & 0xFF;
     msg.data[1] = pack_v >> 8;

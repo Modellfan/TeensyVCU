@@ -32,6 +32,11 @@
 #define ISA_SHUNT_CAN can1
 #define ISA_SHUNT_TIMEOUT 100 //Timeout in ms, when no new message is recieved 
 #define ISA_SHUNT_MAX_TEMPERATURE 70
+// U1 is the pack-voltage source. Defaults approved 2026-12-16; vehicle validation pending.
+#define ISA_SHUNT_U1_TIMEOUT_MS 100UL
+#define BMS_PACK_VOLTAGE_MAX_V 650.0f // Existing 0x41A signal range.
+#define BMS_PACK_VOLTAGE_MISMATCH_V 10.0f
+#define BMS_PACK_VOLTAGE_MISMATCH_TIME_MS 5000UL
 
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // Contactor Manager Settings
