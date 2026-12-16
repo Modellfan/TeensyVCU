@@ -16,7 +16,7 @@ from teensy_bms.bench_setup import create_bench  # noqa: E402
 from teensy_bms.firmware_build import build_firmware  # noqa: E402
 
 # Enum values (src/)
-BMS_INIT, BMS_OPERATING, BMS_FAULT = 0, 1, 2
+BMS_INIT, BMS_OPERATING, BMS_SHUTDOWN, BMS_FAULT = 0, 1, 2, 3
 CM_INIT, CM_OPEN, CM_CLOSING_PRE, CM_CLOSING_POS, CM_CLOSED, CM_OPENING_POS, CM_OPENING_PRE, CM_FAULT = range(8)
 VS_STANDBY, VS_DRIVE, VS_CHARGE = 1, 6, 7
 
@@ -86,6 +86,14 @@ class Luts:
             fn.restype = d
         L.tb_can_crc8.argtypes = [ctypes.c_char_p]
         L.tb_can_crc8.restype = ctypes.c_int
+        # CoulombCounting hooks (shim/cc_hooks.cpp)
+        i = ctypes.c_int
+        L.tb_cc_init.argtypes = [d, d, d, i, d, d, i, d]
+        L.tb_cc_init.restype = None
+        L.tb_cc_step.argtypes = [d, d, i, d, d, d, i]
+        L.tb_cc_step.restype = None
+        L.tb_cc_get.argtypes = [i]
+        L.tb_cc_get.restype = d
         self.L = L
 
 

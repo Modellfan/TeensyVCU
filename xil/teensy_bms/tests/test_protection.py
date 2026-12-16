@@ -194,7 +194,7 @@ def test_tc_flt_05_shunt_overcurrent(bench):
 
 
 def test_tc_flt_06_shunt_status_error_debounced(bench):
-    """TC-FLT-06: shunt status error bits need 5 consecutive frames (uncommitted change in current.h)."""
+    """TC-FLT-06: shunt status error bits need 5 consecutive frames (current.h, status fault streak)."""
     boot(bench)
     bench.set("shunt.status_fault_channel", "T")  # T every 100 ms -> 5 frames = 0.5 s
     bench.run_for(0.35)
@@ -238,7 +238,7 @@ def test_tc_flt_09_hvmon_fault_blocks_voltage_match(make_bench):
     bench.nodes["dut"].write_console("E 9 1")
     bench.run_for(0.2)
     bench.set("vcu.close_contactors", True)
-    bench.run_for(3.0)
+    bench.run_for(4.0)  # > CONTACTOR_PRECHARGE_MATCH_TIMEOUT_MS (3000 ms since PR #82)
     assert int(g(bench, "dut.contactor.dtc")) & 0x20
 
 

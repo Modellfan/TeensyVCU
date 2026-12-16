@@ -101,7 +101,14 @@ after ≥ 30 min rest (or at start-up after the shunt's first 15 s rest): set SO
 limp-home, rate limit)? Send continuous or peak limits in 0x41C?
 
 **Q-17 ECC constants.** Code (b_frac 1.5, step 0.01, SOH ≤ 1.5) or documentation (0.10, 0.001,
-≤ 2.0)? Capacity update once per cycle instead of every second?
+≤ 2.0)? Capacity update once per cycle instead of every second? If once per cycle with α = 0.1,
+the BMS-REQ-018 acceptance (SOH 0.85 ± 0.05 after one cycle) must change (e.g. after N cycles).
+Gate the anchors on soc_ocv instead of soc_cc (BUG-07, BUG-38)?
+
+**Q-34 Rest criterion for OCV.** |I| < 10 A for 15 s (code). With the pack model's relaxation
+(0.4 mΩ, τ 20 s, not measured) the low anchor after a 100 A discharge dips to 12.6 % at true
+15 % and recovers to 13.7 % after 60 s (U TC-SOC-10). Real i3 cells relax over minutes. Measure the
+relaxation once on the car (voltage log after a drive) and choose rest time / threshold from it?
 
 **Q-18 Shunt counter across BMS resets.** Store the IVT-S absolute As counter with the record
 (fixes BUG-37) – ok?

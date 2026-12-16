@@ -71,13 +71,18 @@ def build_charts(module_ids: list[int] | None = None) -> list[dict]:
         ],
     }
     I, O, F = 0, 1, 2
+    # BMS enum: INIT, OPERATING, SHUTDOWN, FAULT (SHUTDOWN added in PR #78)
     bms = {
         "id": "bms", "title": "BMS", "sig": "dut.bms.state", "source": "src/bms/battery_manager.cpp", "default": I,
-        "states": _sm(["INIT", "OPERATING", "FAULT"], {"FAULT": ["en: limp-home limits", "latched"]}),
-        "groups": [{"name": "RUN", "children": [I, O]}],
+        "states": _sm(["INIT", "OPERATING", "SHUTDOWN", "FAULT"],
+                      {"SHUTDOWN": ["en: store persistent, limits = 0", "latched until reset"],
+                       "FAULT": ["en: limp-home limits", "latched"]}),
+        "groups": [{"name": "RUN", "children": [0, 1]}, {"name": "ANY", "children": [0, 1, 3]}],
         "transitions": [
-            _t(I, O, "[pack==OPERATING && shunt==OPERATING && cm!=INIT && cm!=FAULT]"),
-            _t("RUN", F, "[pack|cm|shunt FAULT]{dtc |= ...}"),
+            _t(0, 1, "[pack==OPERATING && shunt==OPERATING && cm!=INIT && cm!=FAULT]"),
+            _t("ANY", 2, "[VCU ready_to_shutdown]"),
+            _t("RUN", 3, "[pack|cm|shunt FAULT]{dtc |= ...}"),
+            _t(2, 3, "[pack|cm|shunt FAULT]"),
         ],
     }
     pack = {
@@ -99,19 +104,21 @@ def build_charts(module_ids: list[int] | None = None) -> list[dict]:
     cc = {
         "id": "coulomb", "title": "CoulombCounting", "sig": "dut.cc.state", "source": "src/bms/coulomb_counting.cpp",
         "default": I,
-        "states": _sm(["INIT", "OPERATING", "FAULT"], {"FAULT": ["du: track charge frame", "latched"]}),
+        "states": _sm(["INIT", "OPERATING", "FAULT"], {"FAULT": ["du: track charge frame"]}),
         "groups": [{"name": "ACTIVE", "children": [I, O]}],
         "transitions": [
             _t(I, O, "[persistent loaded && C>0]"),
             _t(O, I, "load()[C==0]"),
             _t("ACTIVE", F, "[shunt==FAULT]"),
+            _t(F, I, "[shunt!=FAULT]{restart timing}"),
         ],
     }
     shunt = {
         "id": "shunt", "title": "Shunt (IVT-S)", "sig": "dut.shunt.state", "source": "src/bms/current.h", "default": I,
-        "states": _sm(["INIT", "OPERATING", "FAULT"], {"FAULT": ["latched"]}),
+        "states": _sm(["INIT", "OPERATING", "FAULT"], {"FAULT": ["en: dtc set"]}),
         "transitions": [
             _t(I, O, "[first valid current frame]"),
+            _t(F, O, "[all status ok && |I|<=peak && T<=max && live data]{dtc = 0}"),
             _t(O, F, "[|I|>peak || T>max || timeout || status faults>=limit]"),
             _t(I, F, "[status faults>=limit]"),
         ],

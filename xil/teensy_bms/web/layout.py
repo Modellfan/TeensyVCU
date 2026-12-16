@@ -7,6 +7,7 @@ from ..protocol import (BMS_DTC_BITS, CONTACTOR_DTC_BITS, CONTACTOR_MANAGER_DTC_
                         VEHICLE_STATES)
 
 BMS3 = {"0": "INIT", "1": "OPERATING", "2": "FAULT"}
+BMS4 = {"0": "INIT", "1": "OPERATING", "2": "SHUTDOWN", "3": "FAULT"}  # BMS::STATE_BMS
 VS = {str(v): k for k, v in VEHICLE_STATES.items()}
 
 
@@ -17,7 +18,7 @@ def _e(d: dict) -> dict:
 def build_layout(n_model_modules: int = 7, fw_modules: int = 8) -> dict:
     ok_bad = {"good": [1], "bad": [2]}
     bms_status = {"type": "kv", "title": "BMS (firmware)", "span": 4, "rows": [
-        {"label": "BMS state", "sig": "dut.bms.state", "enum": BMS3, **ok_bad},
+        {"label": "BMS state", "sig": "dut.bms.state", "enum": BMS4, "good": [1], "bad": [3]},
         {"label": "BMS DTC", "sig": "dut.bms.dtc", "bits": _e(BMS_DTC_BITS)},
         {"label": "Pack state", "sig": "dut.pack.state", "enum": BMS3, **ok_bad},
         {"label": "Pack DTC", "sig": "dut.pack.dtc", "bits": _e(PACK_DTC_BITS)},

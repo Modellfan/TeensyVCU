@@ -161,15 +161,15 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must estimate the SOC by coulomb counting with OCV correction after rest (current < 10 A for > 15 s, code). Without valid stored data, the SOC must be initialised from OCV after the first rest. The SOC must stay consistent across BMS resets independent of the shunt (Q-18).
 - **Acceptance:** coulomb counting error ≤ 5 % of the counted charge; fresh start at true 60 % → SOC 55…65 % after 60 s rest; BMS-only reset → SOC change < 0.5 %.
-- **Implementation:** counting yes; initialisation missing (BUG-07); OCV table wrong (BUG-02); reset jump (BUG-37).
-- **Evidence:** SIL TC-SOC-02, TC-SOC-03 passed; TC-SOC-01, TC-SOC-04, TC-SOC-05 fail.
+- **Implementation:** counting yes; OCV correction only while soc_cc ≤ 20 % – no initialisation, over-estimates and mid-SOC drift never corrected (BUG-07); OCV table wrong (BUG-02); reset jump (BUG-37). Since the WIP commit the counter follows the shunt counter during a shunt fault and resumes after recovery.
+- **Evidence (2026-12-16):** SIL TC-SOC-02, TC-SOC-03 passed; U TC-SOC-06, -07, -10 passed; TC-SOC-01, -04, -05, -08, -09 fail (xfail).
 
 ### BMS-REQ-018 – State of health / capacity learning
 - **Type:** functional · **Priority:** should · **Status:** draft
 - **Requirement:** The BMS must learn the usable capacity from two OCV anchors (low region ≤ 20 %, high region ≥ 80 %) per cycle as described in `Enhanced_Coulomb_Counting.md` and report SOH = C / C_rated in 0x41D.
 - **Acceptance:** simulated pack with 85 % capacity, one full cycle 15 % → 90 % with rests → SOH 0.85 ± 0.05 after the cycle; no update without both anchors.
-- **Implementation:** yes, with deviating constants (BUG-23) and repeated updates (BUG-24).
-- **Evidence:** none yet (planned TC-SOH-01).
+- **Implementation:** yes, with deviating constants (BUG-23), repeated updates (BUG-24) and no correction of an over-estimated capacity (BUG-38).
+- **Evidence (2026-12-16, unit level only):** U TC-SOH-01 (SOH 0.850 with ideal OCV table), -02, -05 passed; TC-SOH-03, -04, -06 fail (xfail BUG-24, BUG-38, BUG-02). With the real table the acceptance is not met (SOH 0.80, TC-SOH-06). Note: the acceptance value is reached only because of BUG-24; with one EMA step per cycle (α = 0.1) one cycle moves SOH from 0.80 to 0.805 – the acceptance must be revised together with Q-17.
 - **Open:** Q-17.
 
 ### BMS-REQ-019 – Persistence

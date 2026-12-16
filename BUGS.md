@@ -6,12 +6,19 @@ Every finding was checked against the code. Most were then reproduced on the new
 bench (`xil/`), which runs the unchanged firmware on the PC against simulated
 CMUs, shunt, VCU and HV circuit.
 
+**Re-check 2026-12-16** (branch `sil/soc-soh` = `origin/master` `136cb37` with PRs #78–#83 plus the
+former working-copy changes as commit "WIP: persist coulomb state on shunt fault edge"): full SIL
+suite re-run, bench adapted to the new BMS state `SHUTDOWN` and the 3000 ms precharge timeout.
+SOC/SOH algorithm checked at unit level (`xil/teensy_bms/tests/test_soh.py`); new finding BUG-38.
+
 **GitHub:** every finding is also an issue (#85–#121, labels `bug` + `severity:*`), created 2026-11-09.
 
 **Evidence column**
 - `SIL TC-…` – reproduced by an automated test in `xil/teensy_bms/tests/`. Tests that show a
   bug are marked `xfail(strict=True)`: they describe the *required* behaviour, fail today and
   will turn red (XPASS) once the bug is fixed, so the marker must then be removed.
+- `U TC-…` – unit-level test: the unchanged firmware function runs in the host DLL, driven by
+  pytest through a test hook (`xil/teensy_bms/shim/`), e.g. `CoulombCounting` over a full cycle.
 - `review` – found by code reading only (not reachable through external interfaces, or a
   design question).
 
@@ -22,12 +29,12 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | ID | Severity | Topic | Evidence | Issue |
 |---|---|---|---|---|
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01 | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
-| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05 | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
+| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-SOH-06 | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
 | BUG-04 | critical | VCU communication loss has no reaction | SIL TC-FLT-01 | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
 | BUG-05 | critical | BMS FAULT does not open the contactors, limp-home allows 50 A without cell data | SIL TC-FLT-02/-03 | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
-| BUG-07 | high | After a fresh start SOC is 0 % and the OCV correction stops at 20 % | SIL TC-SOC-01 | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
+| BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
 | BUG-09 | high | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09 | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
 | BUG-10 | high | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
@@ -38,13 +45,13 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-15 | medium | `Contactor::setFeedbackDisabled(true)` maps output LOW to CLOSED | review | [#99](https://github.com/Modellfan/TeensyVCU/issues/99) |
 | BUG-16 | medium | Contactor manager DTC is overwritten instead of accumulated | SIL TC-CON-15 | [#100](https://github.com/Modellfan/TeensyVCU/issues/100) |
 | BUG-17 | medium | Timed precharge closes the positive contactor without checking the DC-link voltage; precharge relay stays closed | SIL TC-CON-12/-16 | [#101](https://github.com/Modellfan/TeensyVCU/issues/101) |
-| BUG-18 | medium | All faults are latched until power cycle, no recovery or reset path | SIL TC-CON-09/-10 | [#102](https://github.com/Modellfan/TeensyVCU/issues/102) |
+| BUG-18 | medium | Faults are latched until power cycle (shunt recovers since PR #83, BMS FAULT and SHUTDOWN stay latched) | SIL TC-CON-09/-10 | [#102](https://github.com/Modellfan/TeensyVCU/issues/102) |
 | BUG-19 | low | Shunt "1 s average" filter is not an average | review | [#103](https://github.com/Modellfan/TeensyVCU/issues/103) |
 | BUG-20 | medium | Vehicle state from the VCU is not range checked | SIL TC-VCU-03 | [#104](https://github.com/Modellfan/TeensyVCU/issues/104) |
 | BUG-21 | low | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
 | BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
 | BUG-23 | low | Inconsistent capacity defaults; ECC constants differ from the documented algorithm | review | [#107](https://github.com/Modellfan/TeensyVCU/issues/107) |
-| BUG-24 | low | Capacity learning repeats every second with the same anchor | review | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
+| BUG-24 | low | Capacity learning repeats every second with the same anchor | U TC-SOH-03 | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
 | BUG-25 | low | Module "data populated" check of the total voltage is always true | review | [#109](https://github.com/Modellfan/TeensyVCU/issues/109) |
 | BUG-26 | low | Pack waits for exactly 7 operating modules (`==` instead of `>=`) | review, SIL TC-SYS-02 | [#110](https://github.com/Modellfan/TeensyVCU/issues/110) |
 | BUG-27 | low | Contactor feedback inputs are not debounced in CLOSED/OPEN | review | [#111](https://github.com/Modellfan/TeensyVCU/issues/111) |
@@ -58,6 +65,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-35 | low | Code_Reference.md and other documentation are outdated | review | [#119](https://github.com/Modellfan/TeensyVCU/issues/119) |
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
 | BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
+| BUG-38 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 | – (not filed yet) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -104,7 +112,11 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   The temperature derating of charge current (lithium plating at low temperature) does not
   work. The SOC from OCV is wrong exactly in the low-SOC region where the coulomb counter
   takes its anchor (`coulomb_counting.cpp:218`).
-- **Evidence:** SIL TC-LIM-02 (5 points), TC-LIM-03, TC-SOC-05 (4 points).
+- **Effect on SOH (U TC-SOH-06, 2026-12-16):** with the physical cell OCV a rest at true 15 %
+  (3.53 V) reads 9.4 %; the low anchor is taken there and the capacity learned over a
+  15 % → 90 % cycle ends at SOH 0.80 instead of 0.85. Below 3.50 V the table is not monotonic
+  (3.40 V → −2.9 %, 3.45 V → −9.0 %, 3.50 V → +1.8 %).
+- **Evidence:** SIL TC-LIM-02 (5 points), TC-LIM-03, TC-SOC-05 (4 points); U TC-SOH-06.
 - **Fix:** sort the axes ascending (reverse rows/columns), or make `Map2D/Map3D` direction
   aware. Add a host unit test per table.
 
@@ -159,8 +171,17 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   it raises SOC to just above 20 % and stops.
 - **Evidence:** SIL TC-SOC-01: true SOC 60 %, `soc_ocv` = 59.6 %, `soc_cc` stays at 21.0 %
   (0x41D reports 20.99 %) for 300 s.
-- **Fix:** initialise SOC from OCV after rest when no valid persistent data exists (or when
-  OCV and CC disagree by more than X % after a long rest).
+- **Same root cause, more cases (U TC-SOC-08/-09, 2026-12-16):** the gate is `soc_cc ≤ 20 %`, i.e.
+  the *estimate*, not the OCV. An estimate that is too high is never corrected:
+  - true 10 %, estimate 30 %, 120 s rest → soc_cc stays 30 % (soc_ocv 10 %). The BMS reports 30 %
+    until the pack is empty; with BUG-03 (no cell undervoltage protection) this is the dangerous
+    direction.
+  - true 60 %, estimate 70 %, 10 min rest → soc_cc stays 70.0 % (soc_ocv 60.0 %). In the middle
+    and high region the OCV is only used for capacity learning, never for the SOC.
+  - an under-estimate inside the low region is corrected (U TC-SOC-07: 19 % → 15.4 % in 60 s).
+- **Fix:** initialise SOC from OCV after rest when no valid persistent data exists, and gate the
+  correction on the OCV (`soc_ocv`) instead of `soc_cc`; correct `b` whenever a valid OCV and the
+  estimate disagree by more than X % (flat OCV region: larger X or lower gain). Q-17.
 
 ### BUG-08 – Sign conventions
 - **Where:** `current.h:191` flips the IVT-S sign so that *charge is positive*; 0x41A
@@ -220,6 +241,19 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 - **Open question:** is the shunt always powered together with the Teensy? Otherwise store
   the shunt counter itself (or reset the IVT-S counter by command).
 
+### BUG-38 – Capacity learning cannot correct an over-estimated capacity
+- **Where:** `coulomb_counting.cpp:254` – the high anchor is taken only when `soc_cc ≥ 80 %`.
+- **What:** `soc_cc = (q − b) / C`. If the stored capacity C is larger than the real one, `soc_cc`
+  stays low at full charge and never reaches 80 %. Example: C = rated (`CoulombCounting::C_as_`
+  default, or a value learned on a fresh pack), pack aged to 70 %: a full cycle 10 % → 100 % ends at
+  soc_cc = 0.10 + 0.90 × 0.70 = 73 %, no capacity update, SOH stays 1.00. In general learning stops
+  once C_est > 1.29 × C_true for a 10 % → 100 % cycle, and earlier for partial cycles
+  (15 % → 90 %: C_est > 1.15 × C_true).
+- **Effect:** SOH and remaining energy too high; low-SOC warning too late.
+- **Evidence:** U TC-SOH-04 (xfail): SOH 1.000 after the cycle, soc_ocv 100 %, soc_cc 73 %.
+- **Fix:** gate the high anchor on the OCV (`soc_ocv ≥ 80 %` with valid OCV), like the low anchor
+  (BUG-07). Q-17.
+
 ---
 
 ## Medium
@@ -273,6 +307,10 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   boot – TC-CON-09, a feedback glitch) block the vehicle until the BMS is power cycled. There
   is no reset command, and no DTC history.
 - **Evidence:** SIL TC-CON-09 (characterisation), TC-CON-10 (xfail).
+- **Update 2026-12-16 (PR #83, #78):** the shunt now leaves FAULT when every status is clear,
+  |I| ≤ peak, T ≤ max and data are live (`current.h` `maybeRecoverFromFault_`), and clears all its
+  DTCs. The coulomb counter follows (WIP commit: FAULT → INIT → OPERATING). The BMS state itself
+  stays FAULT, and the new state SHUTDOWN (VCU `ready_to_shutdown`) is also latched until reset.
 - **Open question:** which faults may heal automatically, which need a reset (VCU command?).
 
 ### BUG-20 – Vehicle state not range checked
@@ -313,7 +351,9 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   re-clamp of `b` after a capacity update.
 - **BUG-24** `coulomb_counting.cpp:248-270`: the capacity update runs every second while in the
   high region with the same anchor; with α = 0.1 it converges to one single measurement in
-  ~30 s. Probably intended once per cycle.
+  ~30 s. Probably intended once per cycle. U TC-SOH-03: after one cycle C rises by
+  0.3–0.5 % of rated per second during the high rest (0.800 → 0.826 in 8 s) and ends at the single
+  measurement.
 - **BUG-25** `module.cpp:281` checks `moduleVoltage != -50` but it is initialised to 0 – the
   total-voltage frame is never required before OPERATING.
 - **BUG-26** `pack.cpp:208` `numModulesOperating == PACK_WAIT_FOR_NUM_MODULES`: works only

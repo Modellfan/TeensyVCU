@@ -31,7 +31,7 @@ def spec(defines: dict | None = None, name: str = "teensy_bms_fw") -> NativeBuil
         include_dirs=include_dirs,
         defines=defines or {},
         harness_libs=["ACAN_T4", "WDT_T4"],
-        extra_sources=[str(HERE / "shim" / "probes.cpp"), str(HERE / "shim" / "lut_hooks.cpp")],
+        extra_sources=[str(HERE / "shim" / n) for n in ("probes.cpp", "lut_hooks.cpp", "cc_hooks.cpp")],
         build_dir=str(HERE / "build"),
         platform="teensy4",
     )
