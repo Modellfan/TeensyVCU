@@ -77,6 +77,7 @@ void CoulombCounting::initialise(float b_as,
     q_as_ = param::as;
     ocv_rest_timer_ = 0.0f;
     mid_correction_active_ = false;
+    last_as_rebase_count_ = param::as_rebase_count;
 
     if (C_as_ > 0.0f)
     {
@@ -103,6 +104,14 @@ void CoulombCounting::initialise(float b_as,
 
 void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
 {
+    // The shunt counter jumped (shunt restart, see Shunt_IVTS As plausibility): the charge
+    // between the low anchor and now is unknown, so the anchor is no longer usable.
+    if (param::as_rebase_count != last_as_rebase_count_)
+    {
+        last_as_rebase_count_ = param::as_rebase_count;
+        have_low_anchor_ = false;
+    }
+
     if (param::state == ShuntState::FAULT)
     {
         state_ = CoulombCountingState::FAULT;

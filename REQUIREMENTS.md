@@ -129,10 +129,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-013 – Charge and discharge current limits
 - **Type:** functional / safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must compute the permitted charge and discharge current from the cell temperature (tables in `current_limit_lookup.h`: coldest sensor for low-temperature limits; **proposal, not in code:** hottest sensor for high-temperature limits), derate it by cell voltage (discharge 3.5→2.7 V, charge 4.0→4.15 V, code), apply the RMS limiter of `Operating Current Limiter.tex` (Q-16) and send the result in 0x41C every 100 ms.
-- **Acceptance:** 20 °C, mid SOC → discharge > 0 and charge > 0 A as per table; −20 °C → continuous charge ≤ 2.7 A; lowest cell 3.1 V → discharge derated to 50 %; values change smoothly (rate limit, Q-16).
-- **Implementation:** not effective: never sent (BUG-01); table evaluation fixed on `sil/soc-soh` (BUG-02); only coldest sensor used.
-- **Evidence:** SIL TC-LIM-04 (derating formula) passed; TC-LIM-01/-02/-03 fail.
+- **Requirement:** The BMS must compute the permitted charge and discharge current from the cell temperature (continuous-current tables in `current_limit_lookup.h`, coldest sensor), derate it by cell voltage (discharge 3.5→2.7 V, charge 4.0→4.15 V) and by the hottest sensor (100 % up to 45 °C, 0 A from 60 °C), report 0 A when the cell data are implausible, apply limp home in FAULT (discharge ≥ 50 A, charge 0 A) and 0 A in INIT/SHUTDOWN, limit the rise to 20 A/s, and send the result in 0x41C every 100 ms (BMS-DEC-009). An RMS limiter (`Operating Current Limiter.tex`) is a later extension.
+- **Acceptance:** 20 °C, mid SOC → sent limits = table × derating after the ramp; −20 °C → continuous charge ≤ 2.7 A; lowest cell 3.1 V → discharge derated to 50 %; hottest sensor 52.5 °C → limits halved, ≥ 60 °C → 0 A; rise ≤ 20 A/s, a lower limit (cell 2.6 V) within 0.3 s; all CMUs lost → FAULT with 50 A / 0 A; shutdown → 0 A within 0.3 s.
+- **Implementation:** yes on `sil/soc-soh` (BUG-01, BUG-02 fixed); RMS limiter and dynamic voltage limit not implemented.
+- **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-LIM-01…-09, TC-FLT-03 passed; U TC-LUT-01/-02 passed.
 
 ### BMS-REQ-014 – Cell voltage protection
 - **Type:** safety · **Priority:** must · **Status:** draft
@@ -161,8 +161,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must estimate the SOC by coulomb counting with OCV correction after rest. Rest means |I| < 10 A continuously for > 60 s, in every vehicle state in which the BMS runs (BMS-DEC-007). Without valid stored data, the SOC must be initialised from OCV after the first rest. The SOC must stay consistent across BMS resets independent of the shunt (Q-18).
 - **Acceptance:** OCV not used before 60 s of rest, used after 60 s (TC-SOC-11); coulomb counting error ≤ 5 % of the counted charge; fresh start at true 60 % → SOC 55…65 % after 60 s rest; BMS-only reset → SOC change < 0.5 %.
-- **Implementation:** counting yes; OCV correction in the low region and, elsewhere, when OCV and count differ by > 5 % (BUG-07 fixed on `sil/soc-soh`, BMS-DEC-008); OCV table evaluation fixed on `sil/soc-soh` (BUG-02); reset jump (BUG-37). Since the WIP commit the counter follows the shunt counter during a shunt fault and resumes after recovery.
-- **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-SOC-01, -02, -03 passed; U TC-SOC-06…-12, TC-LUT-03/-04 passed; SIL TC-SOC-05 passed after the BUG-02 fix; TC-SOC-04 fails (xfail BUG-37).
+- **Implementation:** counting yes; OCV correction in the low region and, elsewhere, when OCV and count differ by > 5 % (BUG-07 fixed on `sil/soc-soh`, BMS-DEC-008); OCV table evaluation fixed on `sil/soc-soh` (BUG-02); reset jump (BUG-37). Since the WIP commit the counter follows the shunt counter during a shunt fault and resumes after recovery; a shunt restart (counter jump) is not integrated and drops the SOH low anchor (BUG-39, fixed on `sil/soc-soh`).
+- **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-SOC-01, -02, -03 passed; U TC-SOC-06…-12, TC-LUT-03/-04 passed; SIL TC-SOC-05 passed after the BUG-02 fix; SIL TC-SOC-13 (shunt restart) passed; TC-SOC-04 fails (xfail BUG-37).
 
 ### BMS-REQ-018 – State of health / capacity learning
 - **Type:** functional · **Priority:** should · **Status:** draft
@@ -190,8 +190,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** could · **Status:** draft
 - **Requirement:** The BMS must send average energy per hour (sign per Q-05), remaining energy (SOC × learned capacity) and remaining time (to empty when discharging, to full when charging) in 0x41E.
 - **Acceptance:** 30 kW discharge for 90 s → energy/hour ≈ +30 kWh/h (direction per Q-05), time to empty plausible; remaining energy at 50 % ≈ 14.5 kWh ± 10 %.
-- **Implementation:** wrong (BUG-08, BUG-22).
-- **Evidence:** SIL TC-HMI-01, TC-HMI-02 fail.
+- **Implementation:** remaining energy yes on `sil/soc-soh` (BUG-22 fixed); sign/time wrong (BUG-08).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-HMI-01 passed; TC-HMI-02 fails (xfail BUG-08).
 
 ### Operation and diagnostics
 

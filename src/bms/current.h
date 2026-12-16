@@ -35,6 +35,12 @@ enum ShuntDTC : uint16_t
 
 static constexpr uint8_t SHUNT_STATUS_CONSECUTIVE_FAULT_LIMIT = 5;
 
+// Plausibility of the IVT-S absolute As counter between two As frames: a change larger than
+// SHUNT_AS_JUMP_MAX_A * dt + SHUNT_AS_JUMP_MARGIN_AS cannot come from current flow (e.g. the
+// shunt restarted and its counter began at 0 again). Such a jump is not integrated.
+static constexpr float SHUNT_AS_JUMP_MAX_A = 1000.0f;
+static constexpr float SHUNT_AS_JUMP_MARGIN_AS = 10.0f;
+
 namespace param
 {
   extern float current;
@@ -44,6 +50,7 @@ namespace param
   extern float temp;
   extern float power;
   extern float as;
+  extern uint32_t as_rebase_count; // incremented on every implausible As counter jump
   extern float wh;
   extern float current_avg;
   extern float current_dA_per_s;
@@ -108,6 +115,9 @@ public:
     _wh_Wh = 0.0f;
     _as_offset_As = 0.0f;
     _wh_offset_Wh = 0.0f;
+    _have_as_abs = false;
+    _last_as_abs = 0.0f;
+    _last_as_ms = 0;
 
     _cur_avg_A = 0.0f;
     _cur_dA_per_s = 0.0f;
@@ -295,6 +305,21 @@ public:
         // IVT-S provides an absolute counter. Convert to a software-relative
         // counter so resetAs() can re-zero without requiring a hardware reset.
         const float as_abs = -static_cast<float>(raw);
+        if (_have_as_abs)
+        {
+          const float dt_s = static_cast<float>(now - _last_as_ms) / 1000.0f;
+          const float max_change = SHUNT_AS_JUMP_MAX_A * dt_s + SHUNT_AS_JUMP_MARGIN_AS;
+          if (std::fabs(as_abs - _last_as_abs) > max_change)
+          {
+            // Counter discontinuity (shunt restart): continue the software counter from its
+            // last value instead of taking over the jump.
+            _as_offset_As = as_abs - _as_As;
+            param::as_rebase_count++;
+          }
+        }
+        _have_as_abs = true;
+        _last_as_abs = as_abs;
+        _last_as_ms = now;
         _as_As = as_abs - _as_offset_As;
         param::as = _as_As;
         maybeRecoverFromFault_();
@@ -760,6 +785,9 @@ private:
   float _wh_Wh = 0.0f;
   float _as_offset_As = 0.0f;
   float _wh_offset_Wh = 0.0f;
+  bool _have_as_abs = false;   // As counter plausibility (shunt restart detection)
+  float _last_as_abs = 0.0f;
+  uint32_t _last_as_ms = 0;
 
   // Filtered / derived values
   float _cur_avg_A = 0.0f;

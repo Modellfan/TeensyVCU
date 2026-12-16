@@ -8,6 +8,7 @@ float u3 = 0.0f;
 float temp = 0.0f;
 float power = 0.0f;
 float as = 0.0f;
+uint32_t as_rebase_count = 0;
 float wh = 0.0f;
 float current_avg = 0.0f;
 float current_dA_per_s = 0.0f;

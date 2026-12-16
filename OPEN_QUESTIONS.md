@@ -62,7 +62,7 @@ for SavvyCAN and the ZombieVerter side? **Recommendation:** yes.
 | fault | > 4.20 V for 1 s | < 2.50 V for 2 s | fault, open contactors (when current low / after T) |
 Datasheet values (Samsung SDI 94 Ah): please confirm the safety limits (settings.h has 4.25 / 1.5 V).
 
-**Q-08 Temperature limits.** Charging below 0 °C: limit from table only, or forbidden? High
+**Q-08 Temperature limits.** *Partly decided 2026-12-16 → BMS-DEC-009: hottest sensor derates 45 → 60 °C to 0 A. Open: fault at 65 °C? charging below 0 °C only per table?* Charging below 0 °C: limit from table only, or forbidden? High
 temperature: derate from 45 °C, 0 A at 60 °C, fault at 65 °C? Use hottest sensor for high-T
 limits (proposal in BMS-REQ-013)?
 
@@ -73,7 +73,7 @@ Acceptable while driving at speed?
 **Q-10 Fault reaction table.** Which faults open the contactors and how? Proposal:
 CMU lost / implausible → open when current < 2 A or after 5 s; shunt fault → open after 2 s
 (current unknown); contactor fault → coils already off; HV monitor fault → no close allowed.
-Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
+*Limp home decided 2026-12-16 → BMS-DEC-009: as in `BMS Calculation.md`, ≥ 50 A discharge in FAULT also without cell data, 0 A charge.* Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
 Console `c`/`o`/`b`/`v` disabled when a VCU is present?
 
 **Q-11 Open request under load.** Today: never opens while |I| > 2 A. Proposal: warning after
@@ -96,7 +96,7 @@ Proposal: treat current as invalid → limits 0 A, open after 2 s.
 **Q-15 SOC initialisation.** Proposal: if no valid persistent data or |SOC_cc − SOC_ocv| > 10 %
 after ≥ 30 min rest (or at start-up after the shunt's first 15 s rest): set SOC from OCV.
 
-**Q-16 Current limit chain.** Implement the full chain from `BMS Calculation.md` +
+**Q-16 Current limit chain.** *Decided 2026-12-16 → BMS-DEC-009: minimal chain now, continuous limits in 0x41C, ramp up 20 A/s; RMS/EMA limiter and dynamic voltage limit later.* Implement the full chain from `BMS Calculation.md` +
 `Operating Current Limiter.tex` now, or first a minimal version (table × derating, min with
 limp-home, rate limit)? Send continuous or peak limits in 0x41C?
 
@@ -154,6 +154,14 @@ board). Which ESP32 variant/board (Ethernet PHY?), Arduino or ESP-IDF, which ECU
 or cycle counter over serial) to calibrate the CET factor of the Task timing view?
 
 ---
+
+**Q-35 Age of the SOH low anchor.** The low anchor (rest ≤ 20 %) has no maximum age. Between
+the low and the high anchor shunt offset and balancing current (not seen by the shunt) add up;
+a published method limits the time between the two rest points. Drop the anchor after e.g. 7 days?
+
+**Q-36 Limp-home floor outside FAULT.** `BMS Calculation.md` draws the 50 A limp-home floor without
+a state condition. BMS-DEC-009 applies it only in FAULT, because in OPERATING it would override
+the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 
 ## Review findings that need no decision (FYI)
 - The uncommitted changes in `current.h`, `coulomb_counting.cpp`, `battery_manager.*` work as

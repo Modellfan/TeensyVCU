@@ -9,6 +9,8 @@
 #include "utils/current_limit_lookup.h"
 #include "utils/soc_lookup.h"
 #include "utils/resistance_lookup.h"
+
+#include <algorithm>
 #include "serial_console.h"
 #include <cmath>
 #include <algorithm>
@@ -31,11 +33,17 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     current_limit_rms_charge = 0.0f;
     current_limit_rms_derated_discharge = 0.0f;
     current_limit_rms_derated_charge = 0.0f;
+    limit_cell_data_valid = false;
+    high_temp_derate = 0.0f;
+    current_limit_selected_discharge = 0.0f;
+    current_limit_selected_charge = 0.0f;
+    current_limit_last_ms = 0U;
     ready_to_shutdown = false;
     vehicle_state = STATE_SLEEP;
     last_vehicle_state = STATE_SLEEP;
     last_shunt_state = ShuntState::INIT;
     shunt_fault_snapshot_taken = false;
+    last_shunt_fault_snapshot_ms = 0U;
     msg1_counter = 0;
     msg2_counter = 0;
     msg3_counter = 0;
@@ -114,6 +122,7 @@ void BMS::Task10Ms()
 void BMS::Task100Ms()
 {
     update_state_machine();
+    update_current_limits();
     send_battery_status_message();
 }
 
@@ -125,10 +134,8 @@ void BMS::Task1000Ms()
     //HMI function
     update_energy_metrics();
 
-    //Current limiting function
-    lookup_current_limits();
+    //Current limiting function: see update_current_limits() (100 ms)
     lookup_internal_resistance_table();
-    calculate_voltage_derate();
 
     //Balance control function
     update_balancing();
@@ -153,21 +160,23 @@ void BMS::update_state_machine()
     {
         store_persistent_and_reset_q_as();
         // TODO: analyse if task should also be stoped.
-        state = SHUTDOWN;
-        max_discharge_current = 0.0f;
-        max_charge_current = 0.0f;
+        state = SHUTDOWN; // limits 0 A: update_current_limits()
         return;
     }
 
-    // On first shunt fault edge, persist and rebase coulomb model immediately.
-    if (shunt_state == ShuntState::FAULT && last_shunt_state != ShuntState::FAULT && !shunt_fault_snapshot_taken)
+    // On a shunt fault edge, persist and rebase the coulomb model. A shunt that keeps failing and
+    // recovering must not wear out the EEPROM: at most one snapshot per
+    // BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS.
+    if (shunt_state == ShuntState::FAULT && last_shunt_state != ShuntState::FAULT)
     {
-        store_persistent_and_reset_q_as();
-        shunt_fault_snapshot_taken = true;
-    }
-    else if (shunt_state != ShuntState::FAULT)
-    {
-        shunt_fault_snapshot_taken = false;
+        const uint32_t now = millis();
+        if (!shunt_fault_snapshot_taken ||
+            (now - last_shunt_fault_snapshot_ms) >= BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS)
+        {
+            store_persistent_and_reset_q_as();
+            shunt_fault_snapshot_taken = true;
+            last_shunt_fault_snapshot_ms = now;
+        }
     }
     last_shunt_state = shunt_state;
 
@@ -188,9 +197,7 @@ void BMS::update_state_machine()
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_SHUNT_FAULT);
         }
-        state = FAULT;
-        max_discharge_current = BMS_LIMP_HOME_DISCHARGE_CURRENT;
-        max_charge_current = BMS_LIMP_HOME_CHARGE_CURRENT;
+        state = FAULT; // limp-home limits: update_current_limits()
         return;
     }
 
@@ -232,6 +239,9 @@ void BMS::update_soc_coulomb_counting()
     coulomb_counting.update(lowest_v, highest_v, avg_temp);
     soc_coulomb_counting =
         std::clamp(param::soc_cc * 100.0f, 0.0f, 100.0f);
+    // Corrected SOC in percent (BUG-22): today the coulomb counting SOC; used for the
+    // remaining energy (0x41E) and the R0 lookup.
+    soc = soc_coulomb_counting;
 }
 
 void BMS::update_energy_metrics() //FOr HMI
@@ -428,11 +438,95 @@ void BMS::calculate_rms_ema() {}
 
 void BMS::calculate_dynamic_voltage_limit() {}
 
-void BMS::select_current_limit() {}
+// Current limit chain, minimal version (BMS-REQ-013, BMS-DEC-009):
+// table (coldest sensor) x voltage derating x high-temperature derating (hottest sensor)
+// -> invalid cell data: 0 A -> state selection with limp home in FAULT -> rate limiter.
+// RMS/EMA limiter, dynamic voltage limit and other consumers are not implemented yet.
+void BMS::update_current_limits()
+{
+    lookup_current_limits();
+    calculate_voltage_derate();
+    select_current_limit();
+    select_limp_home();
+    rate_limit_current();
+}
 
-void BMS::select_limp_home() {}
+void BMS::select_current_limit()
+{
+    const float t_min = batteryPack.get_lowest_temperature();
+    const float t_max = batteryPack.get_highest_temperature();
+    const float v_min = batteryPack.get_lowest_cell_voltage();
+    const float v_max = batteryPack.get_highest_cell_voltage();
 
-void BMS::rate_limit_current() {}
+    // The pack helpers return sentinels (1000 degC, 10 V, 0 V, -50 degC) when no module
+    // delivers data; those must never select a table value.
+    limit_cell_data_valid = (batteryPack.getState() == BatteryPack::OPERATING) &&
+                            (t_min >= SAFETY_LIMIT_MIN_OPERATION_TEMP) &&
+                            (t_max <= SAFETY_LIMIT_MAX_OPERATION_TEMP) &&
+                            (t_min <= t_max) &&
+                            (v_min >= BMS_LIMIT_CELL_V_VALID_MIN) &&
+                            (v_max <= BMS_LIMIT_CELL_V_VALID_MAX) &&
+                            (v_min <= v_max);
+
+    if (t_max <= BMS_HIGH_TEMP_DERATE_START_C)
+    {
+        high_temp_derate = 1.0f;
+    }
+    else if (t_max >= BMS_HIGH_TEMP_DERATE_END_C)
+    {
+        high_temp_derate = 0.0f;
+    }
+    else
+    {
+        high_temp_derate = (BMS_HIGH_TEMP_DERATE_END_C - t_max) /
+                           (BMS_HIGH_TEMP_DERATE_END_C - BMS_HIGH_TEMP_DERATE_START_C);
+    }
+
+    if (limit_cell_data_valid)
+    {
+        current_limit_selected_discharge = current_limit_rms_derated_discharge * high_temp_derate;
+        current_limit_selected_charge = current_limit_rms_derated_charge * high_temp_derate;
+    }
+    else
+    {
+        current_limit_selected_discharge = 0.0f;
+        current_limit_selected_charge = 0.0f;
+    }
+}
+
+void BMS::select_limp_home()
+{
+    switch (state)
+    {
+    case OPERATING:
+        break;
+    case FAULT:
+        // Owner decision (Q-10, BMS-DEC-009): in FAULT the discharge limit never falls below the
+        // limp-home current, also without valid cell data. No charging in FAULT.
+        current_limit_selected_discharge =
+            std::max(current_limit_selected_discharge, BMS_LIMP_HOME_DISCHARGE_CURRENT);
+        current_limit_selected_charge = BMS_LIMP_HOME_CHARGE_CURRENT;
+        break;
+    default: // INIT, SHUTDOWN
+        current_limit_selected_discharge = 0.0f;
+        current_limit_selected_charge = 0.0f;
+        break;
+    }
+}
+
+void BMS::rate_limit_current()
+{
+    const uint32_t now = millis();
+    const float dt_s = (current_limit_last_ms == 0U) ? 0.0f
+                                                     : static_cast<float>(now - current_limit_last_ms) / 1000.0f;
+    current_limit_last_ms = now;
+    const float step = BMS_CURRENT_LIMIT_RAMP_UP_A_PER_S * dt_s;
+
+    // Lower limits take effect at once, higher limits ramp up.
+    max_discharge_current = std::min(current_limit_selected_discharge, max_discharge_current + step);
+    max_charge_current = std::min(current_limit_selected_charge, max_charge_current + step);
+    current_limit_final = max_discharge_current;
+}
 
 void BMS::update_balancing()
 {

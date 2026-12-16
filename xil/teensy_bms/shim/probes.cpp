@@ -37,6 +37,11 @@ extern "C" void xil_project_register_probes(void)
     reg("bms.limit_rms_charge", [] { return battery_manager.get_current_limit_rms_charge(); });
     reg("bms.limit_rms_derated_discharge", [] { return battery_manager.get_current_limit_rms_derated_discharge(); });
     reg("bms.limit_rms_derated_charge", [] { return battery_manager.get_current_limit_rms_derated_charge(); });
+    reg("bms.limit_selected_discharge", [] { return battery_manager.get_current_limit_selected_discharge(); });
+    reg("bms.limit_selected_charge", [] { return battery_manager.get_current_limit_selected_charge(); });
+    reg("bms.high_temp_derate", [] { return battery_manager.get_high_temp_derate(); });
+    reg("bms.limit_cell_data_valid", [] { return b(battery_manager.is_limit_cell_data_valid()); });
+    reg("shunt.as_rebase_count", [] { return (double)param::as_rebase_count; });
     reg("bms.balancing_finished", [] { return b(battery_manager.is_balancing_finished()); });
 
     // ---- Coulomb counting ----

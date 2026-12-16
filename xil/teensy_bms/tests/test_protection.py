@@ -8,11 +8,11 @@ from .conftest import BMS_FAULT, BMS_OPERATING, CM_CLOSED, CM_FAULT, CM_OPEN, bo
 
 
 # ---------------------------------------------------------------- current limits
-@xfail_bug("BUG-01", "max charge/discharge current stays 0 A in normal operation")
 def test_tc_lim_01_limits_sent_in_operation(bench):
-    """TC-LIM-01: in OPERATING at 20 degC the BMS reports discharge > 0 A and charge > 0 A."""
+    """TC-LIM-01: in OPERATING at 20 degC the BMS reports discharge > 50 A and charge > 10 A
+    (after the 20 A/s ramp, BMS-DEC-009)."""
     boot(bench)
-    bench.run_for(2.0)
+    bench.run_for(12.0)
     assert g(bench, "dut.bms.max_discharge_current") > 50
     assert g(bench, "dut.bms.max_charge_current") > 10
     assert bench.nodes["vcu"].rx["limits"]["max_discharge"] > 50
@@ -71,13 +71,13 @@ def test_tc_prot_02_cell_undervoltage(bench):
 @xfail_bug("BUG-03", "no over-temperature reaction for cells (OPERATION_LIMIT_MAX_TEMP unused)")
 def test_tc_prot_03_cell_overtemperature(bench):
     """TC-PROT-03: one module at 65 degC (> OPERATION_LIMIT_MAX_TEMP 60): the internal charge and
-    discharge limits are reduced (here: below the 60 degC table values) and a warning/fault is reported.
-    Firmware uses only the coldest sensor for the limits, so a hot module is ignored."""
+    discharge limits are 0 A (high-temperature derating, BMS-DEC-009) and a warning/fault is reported."""
     boot(bench)
     bench.nodes["pack"].temp[2] = 65.0
     bench.run_for(2.0)
     assert g(bench, "dut.pack.temp_max") > 60
-    assert g(bench, "dut.bms.limit_rms_charge") <= 0.4 and g(bench, "dut.bms.limit_rms_discharge") <= 33.0
+    assert g(bench, "dut.bms.max_charge_current") == 0.0 and g(bench, "dut.bms.max_discharge_current") == 0.0
+    assert g(bench, "dut.bms.dtc") != 0  # warning/fault still missing (BUG-03)
 
 
 def test_tc_prot_04_implausible_cell_faults_module(bench):
@@ -155,10 +155,11 @@ def test_tc_flt_02_pack_fault_opens_contactors(bench):
 
 
 def test_tc_flt_03_limp_home_limits_in_fault(bench):
-    """TC-FLT-03 (characterisation): in FAULT the BMS reports 50 A discharge / 0 A charge."""
+    """TC-FLT-03: in FAULT the BMS reports 50 A discharge / 0 A charge (limp home, owner decision Q-10;
+    reached through the 20 A/s ramp, BMS-DEC-009)."""
     boot(bench)
     bench.set("cmu.all_silent", True)
-    bench.run_for(1.0)
+    bench.run_for(4.0)
     assert g(bench, "dut.bms.state") == BMS_FAULT
     assert g(bench, "dut.bms.max_discharge_current") == 50.0
     assert g(bench, "dut.bms.max_charge_current") == 0.0

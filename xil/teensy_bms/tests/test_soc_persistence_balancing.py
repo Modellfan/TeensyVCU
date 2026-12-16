@@ -144,7 +144,6 @@ def test_tc_bal_03_balanced_pack_reports_finished(bench):
     assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == 2
 
 
-@xfail_bug("BUG-22", "BMS::soc is never assigned; remaining energy is built from an uninitialised value")
 def test_tc_hmi_01_remaining_energy(bench):
     """TC-HMI-01: remaining energy = SOC x capacity (30 kWh class pack) within 10 %."""
     boot(bench)

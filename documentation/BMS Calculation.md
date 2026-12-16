@@ -1,144 +1,99 @@
+# BMS calculation chain (current limits, SOC, resistance)
+
+Solid blocks are implemented (branch `sil/soc-soh`, 2026-12-16); dashed grey blocks are planned and
+not in the code yet. The current limit chain runs every 100 ms (`BMS::update_current_limits()`),
+the SOC and the R0 lookup every 1 s. Decisions: BMS-DEC-008 (SOC/SOH), BMS-DEC-009 (current limits);
+open: Q-36 (limp-home floor outside FAULT), RMS limiter (`Operating Current Limiter.tex`).
+
 :::mermaid
 flowchart TD
 
- 
-
   %% Inputs
+  A1["Sensor inputs:<br>cell_voltage[], cell_temp[], pack_current, dt"]
 
-  A1["Sensor Inputs:<br>cell_voltage[], cell_temp[], pack_current, dt, invalid_data"]
+  %% SOC
+  A3["Coulomb counting with OCV correction<br>fn: update_soc_coulomb_counting()<br>(BMS-DEC-007/-008)"]
 
- 
+  %% Table lookups
+  B1["Continuous current limits<br>from coldest temperature<br>fn: lookup_current_limits()"]
+  B2["R0 table lookup<br>from temperature and SOC<br>fn: lookup_internal_resistance_table()<br>(result not used yet)"]
 
-  %% SOC Calculation
+  %% IR estimation (planned)
+  C1["IR online estimation<br>fn: estimate_internal_resistance_online()<br>(exists, not called)"]
+  C2["Select maximum IR<br>fn: select_internal_resistance_used()"]
 
-  A3["Coulomb Counting As<br>Current Integration with recalibration<br>fn: calculate_soc_coulomb_counting()"]
+  %% RMS (planned)
+  E1["RMS / EMA calculation<br>with soft clamp<br>fn: calculate_rms_ema()"]
 
- 
+  %% Dynamic voltage limit (planned)
+  F1["Dynamic voltage limit<br>fn: calculate_dynamic_voltage_limit()"]
+  G1{"Select minimum:<br>limit_rms_ema, limit_voltage_dynamic<br>fn: select_current_limit()"}
 
-  %% Table Lookups
+  %% Derating (implemented)
+  D1["Piecewise linear voltage derating<br>discharge 3.5 → 2.7 V, charge 4.0 → 4.15 V<br>fn: calculate_voltage_derate()"]
+  D2["High temperature derating<br>hottest sensor 45 → 60 °C to 0 A<br>fn: select_current_limit()"]
 
-  B1["Current Limits Lookup<br>from Temperature<br>fn: lookup_current_limits()"]
+  %% Other consumers (planned)
+  F2["Discharge path: detract other consumers<br>fn: calculate_other_consumers()"]
 
-  B2["IR Table Lookup<br>from Temperature and SOC<br>fn: lookup_internal_resistance_table()"]
+  %% Validity (implemented)
+  LH2{"Cell data plausible?<br>pack OPERATING, T −40…80 °C, V 0.5…5 V<br>No: 0 A<br>fn: select_current_limit()"}
 
- 
+  %% State selection / limp home (implemented)
+  ST{"BMS state<br>fn: select_limp_home()"}
+  OP["OPERATING:<br>chain value"]
+  LHSel["FAULT:<br>discharge = max(chain, limp home 50 A)<br>charge = 0 A"]
+  Z0["INIT / SHUTDOWN:<br>0 A"]
 
-  %% IR Estimation
+  %% Rate limiter (implemented)
+  RL["Rate limiter<br>down at once, up ≤ 20 A/s<br>fn: rate_limit_current()"]
 
-  C1["IR Online Estimation<br>from cell_voltage[], pack_current<br>fn: estimate_internal_resistance_online()"]
-
-  C2["Select Maximum IR<br>from Table or Estimation<br>fn: select_internal_resistance_used()"]
-
- 
-
-  %% Voltage Derating
-
-  D1["Piecewise Linear<br>Low Voltage Derating<br>fn: calculate_voltage_derate()"]
-
-  D2["Piecewise Linear<br>High Temperature Derating<br>fn: calculate_temperature_derate()"]
-
-  D3["Current Limit Watchdog<br>fn: monitor_current_limit()"]
-
- 
-
-  %% RMS Calculation
-
-  E1["RMS / EMA Calculation<br>with Soft Clamp<br>fn: calculate_rms_ema()"]
-
- 
-
-  %% Dynamic Voltage Limit
-
-  F1["Dynamic Voltage Limit<br>fn: calculate_dynamic_voltage_limit()"]
-
-  F2["On Discharge Path Detract Other Consumers Current<br>fn: calculate_other_consumers()"]
-
- 
-
-  %% Final Limit
-
-  G1{"Select Minimum:<br>limit_rms_ema, limit_voltage_dynamic<br>fn: select_current_limit()"}
-
- 
-
-  %% Limp Home
-
-  LH["User Defined Parameter"]
-
-  LH2{"Invalid Input Parameter?<br>If Yes: 0<br>If No: output = input <br>fn: calculate_invalid()"}
-
-  LHSel{"Select Maximum:<br> So we never Fall back below Limp Home Current."}
-
- 
-
-  %% Rate Limiter
-
-  RL["Rate Limiter<br>Smooth output changes<br>fn: rate_limit_current()"]
-
- 
+  %% Watchdog (planned)
+  D3["Current limit watchdog<br>fn: monitor_current_limit()"]
 
   %% Output
+  H1["Output: max_discharge_current, max_charge_current<br>CAN 0x41C; soc, soh (0x41D), remaining energy (0x41E)"]
 
-  H1["Final Parameter Output"]
+  %% Connections
+  A1 -- "As counter, cell_voltage min/max, avg temp" --> A3
+  A3 -- "soc (BMS::soc, %)" --> B2
+  A3 -- "soc_cc, soh, soc_ocv" --> H1
+  A1 -- "lowest cell temp" --> B1
+  A1 -- "avg cell temp" --> B2
 
- 
+  B1 -- "chg/dis continuous limit (today: direct)" --> D1
+  B1 -. "chg/dis rms + peak (planned)" .-> E1
+  A1 -. "pack_current, dt" .-> E1
+  E1 -. "chg/dis limit ema" .-> G1
+  B2 -. "internal_resistance_table" .-> C2
+  A1 -. "cell_voltage, pack_current" .-> C1
+  C1 -. "internal_resistance_estimated" .-> C2
+  C2 -. "internal_resistance_used" .-> F1
+  F1 -. "current_limit_voltage_dynamic" .-> G1
+  G1 -. "stage 1 (planned)" .-> D1
 
-  %% Connections (with your class variable names)
+  A1 -- "lowest / highest cell voltage" --> D1
+  D1 -- "limit_rms_derated" --> D2
+  A1 -- "highest cell temp" --> D2
+  D2 -- "derated limit" --> LH2
+  D2 -. "stage 3 (planned)" .-> F2
+  F2 -. "stage 4" .-> LH2
+  A1 -- "cell data validity" --> LH2
 
-  A1 -- "ampere_seconds<br>cell_voltage<br>avg_cell_temp" --> A3
+  LH2 -- "limit_selected" --> ST
+  ST --> OP
+  ST --> LHSel
+  ST --> Z0
+  OP --> RL
+  LHSel --> RL
+  Z0 --> RL
+  RL -- "max_*_current" --> H1
+  RL -. "current_limit_final" .-> D3
+  A1 -. "pack_current" .-> D3
+  D3 -. "current_limit_hit" .-> H1
 
-  A3 -- "soc_coulomb_counting" --> B2
-
-  A3 -- "measured_capacity_Ah<br>soh_coulomb_counting<br>soc_coulomb_counting<br>soc_ocv" --> H1
-
-  A1 -- "low_cell_temp" --> B1
-
-  A1 -- "cell_temp" --> B2
-
-  C1 -- "internal_resistance_estimated" --> C2
-
-  B2 -- "internal_resistance_table" --> C2
-
-  C2 -- "internal_resistance_used" --> F1
-
-  A1 -- "cell_voltage" --> F1
-
-  A1 -- "low_cell_voltage" --> D1
-
-  A1 -- "high_cell_temp" --> D2
-
-  B1 -- "chg_limit_rms<br>dis_limit_rms" --> E1
-
-  B1 -- "chg_limit_peak<br>dis_limit_peak" --> E1
-
-  E1 -- "chg_limit_ema<br>dis_limit_ema" --> G1
-
-  F1 -- "current_limit_voltage_dynamic" --> G1
-
-  A1 -- "pack_current, dt" --> E1
-
-  G1 -- "current_limit_stage_1" --> D1
-
-  D1 -- "current_limit_stage_2" --> D2
-
-  D2 -- "current_limit_stage_3" --> F2
-
-    F2 -- "current_limit_stage_4" --> LH2
-
-    LH2 -- "current_limit_stage_5" --> LHSel
-
-  A1 -- "cell_voltage, pack_current" --> C1
-
-  A1 -- "invalid_data" --> LH2
-
-  LH -- "current_limit_limp_home" --> LHSel
-
-  LHSel -- "current_limit_selected" --> RL
-
-  RL -- "current_limit_final" --> H1
-
-  RL -- "current_limit_final" --> D3
-
-  D3 -- "current_limit_hit" --> H1
-
-  A1 -- "pack_current" --> D3
+  classDef planned fill:#f2f2f2,stroke:#999,stroke-dasharray: 5 5,color:#666
+  classDef done fill:#e8f4ea,stroke:#2e7d32,color:#1b1b1b
+  class C1,C2,E1,F1,G1,F2,D3 planned
+  class A3,B1,B2,D1,D2,LH2,ST,OP,LHSel,Z0,RL,H1 done
+:::

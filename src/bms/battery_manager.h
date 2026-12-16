@@ -87,6 +87,10 @@ public:
     float get_current_limit_rms_charge() const { return current_limit_rms_charge; }
     float get_current_limit_rms_derated_discharge() const { return current_limit_rms_derated_discharge; }
     float get_current_limit_rms_derated_charge() const { return current_limit_rms_derated_charge; }
+    float get_current_limit_selected_discharge() const { return current_limit_selected_discharge; }
+    float get_current_limit_selected_charge() const { return current_limit_selected_charge; }
+    float get_high_temp_derate() const { return high_temp_derate; }
+    bool is_limit_cell_data_valid() const { return limit_cell_data_valid; }
 
     bool is_balancing_finished() const { return balancing_finished; }
 
@@ -154,6 +158,13 @@ private:
     float current_limit_selected;  // After limp home logic
     float current_limit_final;     // After rate limiter
 
+    // Current limit chain (BMS-DEC-009), per direction
+    bool limit_cell_data_valid;               // cell voltages/temperatures plausible
+    float high_temp_derate;                   // 0..1 from the hottest sensor
+    float current_limit_selected_discharge;   // after validity and limp-home selection
+    float current_limit_selected_charge;
+    uint32_t current_limit_last_ms;           // rate limiter time base
+
     // Balancing finished flag
     bool balancing_finished;
 
@@ -187,6 +198,7 @@ private:
     void select_limp_home();
 
     void rate_limit_current();
+    void update_current_limits();
 
     //         // State maschine updating
     void update_state_machine();
@@ -209,7 +221,8 @@ private:
     VehicleState vehicle_state;
     VehicleState last_vehicle_state;
     ShuntState last_shunt_state;
-    bool shunt_fault_snapshot_taken;
+    bool shunt_fault_snapshot_taken;      // at least one shunt fault snapshot stored
+    uint32_t last_shunt_fault_snapshot_ms;
 
     void apply_persistent_data(const PersistentDataStorage::PersistentData &data);
     PersistentDataStorage::PersistentData collect_persistent_data() const;

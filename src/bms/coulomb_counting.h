@@ -76,4 +76,5 @@ private:
     CoulombCountingState state_ = CoulombCountingState::INIT;
     bool persistent_loaded_ = false;
     bool mid_correction_active_ = false; // b correction outside the low region running
+    uint32_t last_as_rebase_count_ = 0U; // shunt counter discontinuities already seen
 };

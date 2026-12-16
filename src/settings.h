@@ -106,6 +106,19 @@
 #define BMS_LIMP_HOME_DISCHARGE_CURRENT 50.0f
 #define BMS_LIMP_HOME_CHARGE_CURRENT    0.0f
 
+// Current limit chain (BMS-REQ-013, BMS-DEC-009)
+// High-temperature derating with the hottest sensor: 100 % up to START, linear to 0 A at END.
+#define BMS_HIGH_TEMP_DERATE_START_C 45.0f
+#define BMS_HIGH_TEMP_DERATE_END_C   60.0f
+// Rate limiter: a lower limit takes effect at once, a higher limit rises with at most this rate.
+#define BMS_CURRENT_LIMIT_RAMP_UP_A_PER_S 20.0f
+// Plausible cell data for the limit calculation; outside -> limit 0 A (limp home in FAULT).
+#define BMS_LIMIT_CELL_V_VALID_MIN 0.5f
+#define BMS_LIMIT_CELL_V_VALID_MAX 5.0f
+
+// Minimum time between two EEPROM snapshots triggered by shunt fault edges
+#define BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS 60000UL
+
 // Internal resistance online estimation parameters
 #define IR_ESTIMATION_CURRENT_STEP_THRESHOLD 1.0f
 #define IR_ESTIMATION_ALPHA 0.1f

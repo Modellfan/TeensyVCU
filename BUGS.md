@@ -30,11 +30,11 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 
 | ID | Severity | Topic | Evidence | Issue |
 |---|---|---|---|---|
-| BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01 | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
+| BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed on `sil/soc-soh`** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
 | BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
 | BUG-04 | critical | VCU communication loss has no reaction | SIL TC-FLT-01 | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
-| BUG-05 | critical | BMS FAULT does not open the contactors, limp-home allows 50 A without cell data | SIL TC-FLT-02/-03 | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
+| BUG-05 | critical | BMS FAULT does not open the contactors (limp-home 50 A without cell data is now an owner decision, BMS-DEC-009) | SIL TC-FLT-02; TC-FLT-03 | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed on `sil/soc-soh`** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
@@ -51,7 +51,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-19 | low | Shunt "1 s average" filter is not an average | review | [#103](https://github.com/Modellfan/TeensyVCU/issues/103) |
 | BUG-20 | medium | Vehicle state from the VCU is not range checked | SIL TC-VCU-03 | [#104](https://github.com/Modellfan/TeensyVCU/issues/104) |
 | BUG-21 | low | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
-| BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
+| BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 – **fixed on `sil/soc-soh`** | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
 | BUG-23 | low | Inconsistent capacity defaults (ECC document aligned with the code on `sil/soc-soh`) | review | [#107](https://github.com/Modellfan/TeensyVCU/issues/107) |
 | BUG-24 | low | Capacity learning repeats every second with the same anchor | U TC-SOH-03 – **fixed on `sil/soc-soh`** | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
 | BUG-25 | low | Module "data populated" check of the total voltage is always true | review | [#109](https://github.com/Modellfan/TeensyVCU/issues/109) |
@@ -68,6 +68,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
 | BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
 | BUG-38 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
+| BUG-39 | medium | Shunt restart while the BMS runs: As counter jump is taken over (SOC jump, stale SOH anchor); every shunt fault edge writes the EEPROM | SIL TC-SOC-13 – **fixed on `sil/soc-soh`** | – (not filed yet) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -90,6 +91,12 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 - **Fix:** implement the documented chain (`BMS Calculation.md`): temperature limit → voltage
   derating → RMS/EWMA limiter → min-select → limp-home → rate limiter, and write the result to
   `max_*_current`.
+
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Minimal chain per BMS-DEC-009 in `BMS::update_current_limits()`
+(100 ms): continuous table (coldest sensor) × voltage derating × high-temperature derating
+(hottest sensor, 45 → 60 °C) → 0 A with implausible cell data → limp home in FAULT → rate limiter
+(up 20 A/s, down at once). SIL TC-LIM-01, TC-LIM-05…-09 pass. RMS/EMA limiter, dynamic voltage
+limit and other consumers are still open (Q-16 rest).
 
 ### BUG-02 – Lookup tables are sorted descending, interpolation requires ascending axes
 - **Where:** `src/utils/Map2D3D.h:83,157` ("X axis must be sorted in ascending order");
@@ -142,6 +149,9 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-PROT-01, -02, -03.
 - **Fix:** add warning/fault thresholds with debounce for cell V and T, reduce the limits to 0
   (with warning on CAN), and open the contactors at the safety limits (see BUG-05).
+- **Partly addressed on `sil/soc-soh` (BMS-DEC-009):** the sent limits now go to 0 A at the
+  operating voltage limits (derating) and from 60 °C (hottest sensor). Still missing: warning/fault,
+  debounce, contactor reaction; TC-PROT-01…-03 stay xfail for that part.
 
 ### BUG-04 – VCU communication loss has no reaction
 - **Where:** `battery_manager.cpp:521-524` sets only `vcu_timeout = true`.
@@ -157,7 +167,10 @@ which is never written (BUG-22).
   even reports 50 A permitted discharge. Same for a shunt fault (no current measurement).
 - **Evidence:** SIL TC-FLT-02 (xfail), TC-FLT-03 (characterisation: 50 A / 0 A in FAULT).
 - **Open question:** which faults must open the contactors (immediately / when current is low /
-  after a timeout), and is limp home wanted without cell data?
+  after a timeout)?
+- **Owner decision 2026-12-16 (Q-10, BMS-DEC-009):** limp home stays as in `BMS Calculation.md`:
+  in FAULT the discharge limit is at least 50 A, also without cell data; charge 0 A. Only the
+  contactor part of this bug remains.
 
 ---
 
@@ -339,6 +352,26 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Where:** declared `battery_manager.h:122`, read in `:253` (remaining energy) and `:297`
   (resistance lookup), never assigned. As a static object it is 0.
 - **Evidence:** SIL TC-HMI-01: 0x41E remaining energy = 0 Wh at 50 % SOC.
+
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** `BMS::soc` = coulomb counting SOC in % (`update_soc_coulomb_counting()`);
+TC-HMI-01 passes. The R0 lookup now gets the real SOC (its value is still unused).
+
+### BUG-39 – Shunt restart while the BMS runs
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).**
+- **Where:** `current.h` As frame: `_as_As = as_abs − _as_offset_As` with the IVT-S absolute
+  counter; `coulomb_counting.cpp` FAULT → INIT recovery (WIP commit); `battery_manager.cpp`
+  snapshot on every shunt fault edge.
+- **What:** after an IVT-S restart its counter starts at 0 again. The software counter took over
+  the jump, so `soc_cc` jumped (to 0 or 100 %) and the low anchor's counter value became wrong
+  for the next capacity update. Every new shunt fault edge stored to the EEPROM (wear when the
+  fault comes and goes).
+- **Fix:** an As change larger than 1000 A × Δt + 10 As between two frames is treated as a
+  discontinuity: the software counter continues from its last value and `param::as_rebase_count`
+  is incremented; the coulomb counter then drops its low anchor. Snapshot on a shunt fault edge at
+  most once per 60 s. Charge that flowed while the shunt was down is lost (corrected by the OCV
+  correction after the next rest).
+- **Evidence:** SIL TC-SOC-13 (shunt restart at 15 % SOC: SOC change < 0.5 %, one rebase, anchor
+  dropped or fresh).
 
 ### BUG-28 – Watchdog disabled
 - **Where:** `main.cpp:89-95,109` commented out. A hanging loop (e.g. BUG-14) is not detected
