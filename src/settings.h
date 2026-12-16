@@ -116,9 +116,6 @@
 #define BMS_LIMIT_CELL_V_VALID_MIN 0.5f
 #define BMS_LIMIT_CELL_V_VALID_MAX 5.0f
 
-// Minimum time between two EEPROM snapshots triggered by shunt fault edges
-#define BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS 60000UL
-
 // Internal resistance online estimation parameters
 #define IR_ESTIMATION_CURRENT_STEP_THRESHOLD 1.0f
 #define IR_ESTIMATION_ALPHA 0.1f

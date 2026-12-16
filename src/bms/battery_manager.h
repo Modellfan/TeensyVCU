@@ -221,9 +221,6 @@ private:
     // Current vehicle state received from the VCU
     VehicleState vehicle_state;
     VehicleState last_vehicle_state;
-    ShuntState last_shunt_state;
-    bool shunt_fault_snapshot_taken;      // at least one shunt fault snapshot stored
-    uint32_t last_shunt_fault_snapshot_ms;
 
     void apply_persistent_data(const PersistentDataStorage::PersistentData &data);
     PersistentDataStorage::PersistentData collect_persistent_data() const;

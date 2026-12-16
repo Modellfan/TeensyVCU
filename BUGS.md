@@ -370,8 +370,9 @@ TC-HMI-01 passes. The R0 lookup now gets the real SOC (its value is still unused
   fault comes and goes).
 - **Fix:** an As change larger than 1000 A × Δt + 10 As between two frames is treated as a
   discontinuity: the software counter continues from its last value and `param::as_rebase_count`
-  is incremented; the coulomb counter then drops its low anchor. Snapshot on a shunt fault edge at
-  most once per 60 s. Charge that flowed while the shunt was down is lost (corrected by the OCV
+  is incremented; the coulomb counter then drops its low anchor. The EEPROM snapshot on a shunt
+  fault edge (WIP commit) is removed (owner decision 2026-12-16): detection works in RAM, the data
+  are stored at shutdown as before. Charge that flowed while the shunt was down is lost (corrected by the OCV
   correction after the next rest).
 - **Evidence:** SIL TC-SOC-13 (shunt restart at 15 % SOC: SOC change < 0.5 %, one rebase, anchor
   dropped or fresh).

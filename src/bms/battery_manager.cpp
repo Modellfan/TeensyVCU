@@ -43,9 +43,6 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     ready_to_shutdown = false;
     vehicle_state = STATE_SLEEP;
     last_vehicle_state = STATE_SLEEP;
-    last_shunt_state = ShuntState::INIT;
-    shunt_fault_snapshot_taken = false;
-    last_shunt_fault_snapshot_ms = 0U;
     msg1_counter = 0;
     msg2_counter = 0;
     msg3_counter = 0;
@@ -162,25 +159,9 @@ void BMS::update_state_machine()
     {
         store_persistent_and_reset_q_as();
         // TODO: analyse if task should also be stoped.
-        state = SHUTDOWN; // limits 0 A: update_current_limits()
+        state = SHUTDOWN; // limits: update_current_limits() (charge 0 A, discharge 50 A floor)
         return;
     }
-
-    // On a shunt fault edge, persist and rebase the coulomb model. A shunt that keeps failing and
-    // recovering must not wear out the EEPROM: at most one snapshot per
-    // BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS.
-    if (shunt_state == ShuntState::FAULT && last_shunt_state != ShuntState::FAULT)
-    {
-        const uint32_t now = millis();
-        if (!shunt_fault_snapshot_taken ||
-            (now - last_shunt_fault_snapshot_ms) >= BMS_SHUNT_FAULT_SNAPSHOT_MIN_INTERVAL_MS)
-        {
-            store_persistent_and_reset_q_as();
-            shunt_fault_snapshot_taken = true;
-            last_shunt_fault_snapshot_ms = now;
-        }
-    }
-    last_shunt_state = shunt_state;
 
     // A contactor fault while closed keeps the contactors closed (BMS-DEC-010) but is a fault.
     const bool contactor_fault =
@@ -204,7 +185,7 @@ void BMS::update_state_machine()
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_SHUNT_FAULT);
         }
-        state = FAULT; // limp-home limits: update_current_limits()
+        state = FAULT; // limits: update_current_limits(); contactors stay as they are (BMS-DEC-010)
         return;
     }
 

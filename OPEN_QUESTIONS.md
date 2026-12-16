@@ -165,6 +165,6 @@ the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 
 ## Review findings that need no decision (FYI)
 - The uncommitted changes in `current.h`, `coulomb_counting.cpp`, `battery_manager.*` work as
-  intended in SIL (debounced shunt status: TC-FLT-06; snapshot on shunt fault compiles and runs).
+  intended in SIL (debounced shunt status: TC-FLT-06; the snapshot on shunt fault was removed again on `sil/soc-soh`, BUG-39).
 - Contactor sequencing, welded/fail-to-close detection, supply/negative supervision, CMU
   timeout/plausibility, persistence ring buffer and balancing behave as coded and passed SIL.
