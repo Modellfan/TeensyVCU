@@ -1,0 +1,10 @@
+# HIL: real Teensy, one SLCAN adapter (CANable / CANivore firmware) per bus.
+[buses.shunt]
+channel = "canivore:21"
+[buses.battery]
+channel = "canivore:22"
+[buses.vcu]
+channel = "canivore:23"
+
+[dut]
+kind = "external"

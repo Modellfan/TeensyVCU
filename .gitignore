@@ -4,3 +4,10 @@
 .vscode/launch.json
 .vscode/ipch
 test/cc/COM*.txt
+
+# xil bench
+xil/**/build/
+xil/recordings/
+__pycache__/
+*.pyc
+.pytest_cache/

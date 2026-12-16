@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xilbench</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/tasks.css">
+  <link rel="stylesheet" href="/static/playback.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">xil</span><span id="bench-name">bench</span></div>
+    <div class="simctl">
+      <span class="clock" id="sim-time" title="Simulation time">0.000 s</span>
+      <button id="btn-run" class="btn primary" title="Start / pause the simulation">Start</button>
+      <button id="btn-step" class="btn" title="Advance 100 ms (paused only)">Step</button>
+      <button id="btn-reset" class="btn" title="Reset models and reboot the firmware">Reset</button>
+      <label class="speed" title="Real-time factor (ignored when hardware is attached)">Speed
+        <select id="speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+          <option value="2">2×</option><option value="5">5×</option><option value="0">max</option>
+        </select>
+      </label>
+      <span class="load" id="cpu-load" title="Share of wall time used by the simulation loop"></span>
+    </div>
+    <div class="buses" id="bus-chips"></div>
+    <button id="btn-theme" class="btn ghost" title="Toggle light/dark">◐</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="playback-host"></div>
+  <div id="replay-banner" class="replay hidden"></div>
+  <main id="content"></main>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/tasks.js"></script>
+  <script src="/static/playback.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Pure SIL: firmware compiled for the PC, every device simulated.
+[bench]
+speed = 1.0
+
+[dut]
+kind = "native"

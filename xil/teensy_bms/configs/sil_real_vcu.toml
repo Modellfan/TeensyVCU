@@ -1,0 +1,11 @@
+# Firmware on the PC, a real VCU (e.g. ZombieVerter) on the BMS<->VCU bus.
+# The VCU emulation is switched off; shunt and battery stay simulated.
+# Set the channel to your adapter, e.g. "gvret:COM7#0", "canivore:22", "pcan:PCAN_USBBUS1".
+[buses.vcu]
+channel = "gvret:COM7#0"
+
+[models]
+vcu = false
+
+[dut]
+kind = "native"

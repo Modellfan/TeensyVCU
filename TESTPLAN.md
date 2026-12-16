@@ -1,0 +1,67 @@
+# Test plan – TeensyVCU BMS
+
+Defines **how** the requirements in [REQUIREMENTS.md](REQUIREMENTS.md) are demonstrated. A requirement becomes `verified` only when its test cases passed with evidence (path, run, date) at the test level that the criterion needs.
+
+State 2026-11-09: SIL suite run on the PC (Windows 11, g++ 16.2, Python 3.14). **No hardware test**: no Teensy, CAN adapter or battery was used.
+
+## 1. Test levels
+
+| Level | Code | Object | Tool |
+|---|---|---|---|
+| Build | B | firmware for Teensy 4.1 | `pio run -e teensy41` |
+| Unit (host) | U | lookup tables and helpers of the real firmware code | `xil/teensy_bms/shim/lut_hooks.cpp`, pytest |
+| SIL | S | whole firmware on the PC against device and physics models | `python -m pytest xil -q` |
+| SIL + real ECU | S+R | firmware on the PC, a real VCU on one bus | `python xil/run_teensy.py --config sil_real_vcu` |
+| HIL | H | real Teensy, devices emulated through CAN adapters | `python xil/run_teensy.py --config hil_gvret` |
+| Bench | P | real Teensy, real IVT-S, CMUs, contactors (no HV or reduced HV) | console, CAN trace, multimeter |
+| Vehicle | F | complete vehicle | trace, observation |
+
+The xfail convention: a test that describes required behaviour the firmware does not show yet is marked `xfail(strict=True)` with its `BUG-…` ID. When the bug is fixed, the test passes, pytest reports XPASS as a failure, and the marker must be removed in the same change.
+
+## 2. Mapping
+
+| REQ | Test cases | Level | Result 2026-11-09 |
+|---|---|---|---|
+| BMS-REQ-001 | TC-CMU-01 poll sequence/CRC, TC-CMU-02 values = model, TC-CMU-03 absent ID, TC-CMU-04 no RX loss (7 modules), TC-CMU-05 8 modules | S | 4 passed; TC-CMU-05 xfail (BUG-13) |
+| BMS-REQ-002 | TC-PROT-06 timeout, TC-PROT-07 CRC-only frames, TC-PROT-08 ID 4 CRC | S | 1 passed; 2 xfail (BUG-11, BUG-10) |
+| BMS-REQ-003 | TC-PROT-04 implausible cell, TC-PROT-05 CMU over-temperature | S | passed |
+| BMS-REQ-004 | TC-SYS-01, TC-SYS-02 (8 modules), TC-PROT-06 | S | passed |
+| BMS-REQ-005 | TC-FLT-05 overcurrent, TC-FLT-06 status debounce, TC-FLT-07 U2 timeout, TC-SYS-03 no shunt | S | 3 passed; TC-FLT-07 xfail (BUG-33) |
+| BMS-REQ-006 | TC-CON-11 voltage match, TC-FLT-08 frame order, TC-FLT-09 consequence | S | 2 passed; TC-FLT-08 xfail (BUG-09) |
+| BMS-REQ-007 | TC-CON-01 sequence, TC-CON-11, TC-CON-12 timed + short, TC-CON-13 match + short | S | 3 passed; TC-CON-12 xfail (BUG-17) |
+| BMS-REQ-008 | TC-CON-02 open sequence, TC-CON-03 no open under load, TC-CON-04 persisting load, TC-FLT-04 shunt lost | S | 2 passed; 2 xfail (BUG-06) |
+| BMS-REQ-009 | TC-CON-05 welded, TC-CON-06 fails to close, TC-CON-07 negative lost, TC-CON-08 supply, TC-CON-15 DTC accumulation, TC-CON-16 precharge relay | S | 5 passed; TC-CON-15 xfail (BUG-16) |
+| BMS-REQ-010 | TC-CON-01 command latency | S | passed |
+| BMS-REQ-011 | TC-VCU-01 CRC, TC-VCU-02 timeout flag, TC-VCU-03 range, TC-FLT-01 reaction | S | 2 passed; 2 xfail (BUG-20, BUG-04) |
+| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
+| BMS-REQ-013 | TC-LIM-01 limits sent, TC-LIM-02 table (5 points), TC-LIM-03 cold derating, TC-LIM-04 voltage derating | U/S | TC-LIM-04 passed; others xfail (BUG-01, -02) |
+| BMS-REQ-014 | TC-PROT-01 over-voltage, TC-PROT-02 under-voltage | S | xfail (BUG-03) |
+| BMS-REQ-015 | TC-PROT-03 over-temperature | S | xfail (BUG-03) |
+| BMS-REQ-016 | TC-FLT-02 pack fault, TC-FLT-03 limp home, TC-CON-09 / TC-CON-10 latching, TC-FLT-11 send error | S | 3 passed; 2 xfail (BUG-05, -18) |
+| BMS-REQ-017 | TC-SOC-01 initialisation, TC-SOC-02 counting, TC-SOC-03 power cycle, TC-SOC-04 BMS-only reset, TC-SOC-05 OCV table (4 points) | U/S | 2 passed; 3 groups xfail (BUG-07, -37, -02) |
+| BMS-REQ-018 | TC-SOH-01 capacity learning over one cycle (planned, ~20 min runtime → marked slow) | S | open |
+| BMS-REQ-019 | TC-PER-01 ring buffer, TC-PER-02 erased EEPROM, TC-SOC-03 | S | passed |
+| BMS-REQ-020 | TC-BAL-01 start, TC-BAL-02 drive stops, TC-BAL-03 finished | S | passed |
+| BMS-REQ-021 | TC-HMI-01 remaining energy, TC-HMI-02 time/sign | S | xfail (BUG-22, -08) |
+| BMS-REQ-022 | TC-SYS-01 start-up, TC-CON-17 reset with HV on | S | passed; P open (real boot time) |
+| BMS-REQ-023 | TC-XIL-02 console via API, TC-FLT-10 `cs` | S | 1 passed; TC-FLT-10 xfail (BUG-14) |
+| BMS-REQ-024 | TC-WDT-01 blocked loop → reset (needs watchdog model in the harness) | S/P | open |
+
+Bench tests (`xil/xilbench/tests`, `xil/teensy_bms/tests/test_xil_paths.py`): framework routing, parameters, scenarios, SLCAN codec, GVRET over TCP, vcan/cannelloni channels and bridge, simulated BMS against an external VCU via GVRET (TC-XIL-01), web API (TC-XIL-02), BMS and a separate VCU process on a shared virtual bus (TC-XIL-03), task trace with nominal periods and BTF export (TC-XIL-04), recorder completeness and exact parameter pulses (TC-XIL-05), state chart models against observed firmware transitions (TC-XIL-06), run store with all frames and exports (TC-XIL-07), playback over the websocket (TC-XIL-08), re-run identical up to the branch time incl. reset start state (TC-XIL-09).
+
+The dashboard's **Tests** tab runs the same suite (grouped by the table below) and can replay single tests live.
+
+## 3. Run
+
+```powershell
+python -m pytest xil -q                 # everything (~6 min)
+python -m pytest xil/teensy_bms/tests -q -k "con or prot"
+python -m pytest xil -q -rxX            # list xfail/xpass with BUG reasons
+```
+
+Last full run (2026-11-09): see the final summary in the session report; numbers are repeated in `xil/README.md`.
+
+## 4. Acceptance rules
+- Protection functions (REQ-007…-016) need SIL **and** bench evidence (P) before `verified`.
+- Before every flash into the vehicle: full SIL suite without unexpected failures; bench test of the contactor sequence (TC-CON-01/-02 on P).
+- Hardware evidence (trace, photo, log) is referenced with date in the requirement.

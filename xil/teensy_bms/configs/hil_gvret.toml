@@ -1,0 +1,13 @@
+# HIL: real Teensy. The bench emulates shunt, CMUs and VCU through one GVRET
+# device with three buses (e.g. a second Teensy/ESP32 running GVRET firmware).
+# Contactor coils/feedback are NOT connected (no IO backend yet, see OPEN_QUESTIONS.md).
+[buses.shunt]
+channel = "gvret:COM7#0"
+[buses.battery]
+channel = "gvret:COM7#1"
+[buses.vcu]
+channel = "gvret:COM7#2"
+
+[dut]
+kind = "external"
+# serial = "COM4"   # Teensy USB serial: shows the console in the UI

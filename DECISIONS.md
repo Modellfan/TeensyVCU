@@ -1,0 +1,100 @@
+# Technical decisions – TeensyVCU BMS
+
+Only **significant** architecture and technology decisions. No task lists, no repetition of requirements.
+
+Status: `proposed`, `accepted` (confirmed by the owner, or existing implementation knowingly continued), `superseded`. Entries marked "(existing)" were reconstructed from code and git history on 2026-11-09 and still need the owner's confirmation of the reasoning.
+
+## Firmware
+
+## BMS-DEC-001 – Platform Teensy 4.1 with three FlexCAN controllers (existing)
+- **Status:** accepted (existing)
+- **Requirements:** BMS-REQ-001, -005, -011
+- **Decision:** Teensy 4.1 (i.MX RT1062), Arduino framework via PlatformIO, ACAN_T4 driver, one CAN controller per bus: can1 = IVT-S, can2 = BMW i3 CMUs, can3 = VCU, all 500 kbit/s. Pins in `src/settings.h`.
+- **Consequences:** buses are electrically separated, so CMU traffic cannot disturb the vehicle bus. The CMU bus is close to its read capacity with the current reader (BUG-13).
+
+## BMS-DEC-002 – Cooperative scheduling with TaskScheduler (existing)
+- **Status:** accepted (existing)
+- **Requirements:** BMS-REQ-001, -005, -008, -012
+- **Decision:** one `loop()` with TaskScheduler tasks (2 ms CAN read, 10 ms shunt timeout/HV monitor, 13 ms CMU poll, 20 ms contactors, 100 ms state machine and messages, 1000 ms SOC/limits/balancing); shunt frames are read in every loop pass.
+- **Consequences:** any blocking call (console `cs`, BUG-14) stops all supervision; there is no watchdog (BUG-28). Timing is reproducible on the PC (the real TaskScheduler compiles on the host).
+
+## BMS-DEC-003 – IVT-S U3 shunt with results little-endian and sign "charge positive" (existing)
+- **Status:** accepted (existing) – sign convention under review (Q-05)
+- **Requirements:** BMS-REQ-005, -012
+- **Decision:** IVT-S default IDs 0x521…0x528, cyclic results configured once by console `cs` (little-endian payload); the firmware flips the sign so that charge current is positive; the As counter is rebased in software (`resetAs()`).
+- **Consequences:** CAN documentation says discharge positive (BUG-08); the software offset is lost on a BMS-only reset (BUG-37).
+
+## BMS-DEC-004 – BMW i3 CMU protocol with learned per-ID CRC table (existing)
+- **Status:** accepted (existing)
+- **Requirements:** BMS-REQ-001, -002
+- **Decision:** CRC-8/SAE-J1850 over the 7 data bytes with a per-ID final XOR from a learned table; IDs not in the table are not checked; CRC errors are counted but are not a fault (commit 92d4573).
+- **Consequences:** module ID 4 is unprotected (BUG-10). The table is affine in the ID bits, so all values can be computed (proposal in BUGS.md).
+
+## BMS-DEC-005 – Enhanced coulomb counting with persistent offset model (existing)
+- **Status:** accepted (existing)
+- **Requirements:** BMS-REQ-017, -018, -019
+- **Decision:** model q = b + C·SOC, OCV anchors below 20 % and above 80 % SOC, values stored rebased to the shunt counter in a 16-slot EEPROM ring with record CRC and version 13.
+- **Consequences:** no SOC without stored data (BUG-07); constants deviate from the documented pseudocode (BUG-23).
+
+## BMS-DEC-006 – Contactor control: BMS switches precharge and positive, negative is external (existing)
+- **Status:** accepted (existing) – reasoning to be confirmed (Q-03)
+- **Requirements:** BMS-REQ-007…-010
+- **Decision:** BMS drives precharge and positive coils (active HIGH) and reads all auxiliary contacts (active LOW); the negative contactor and the coil supply are only monitored. Precharge strategy selectable (timed 2 s / voltage match) and persisted; default timed.
+- **Consequences:** the BMS cannot isolate the pack completely on its own; with the negative contactor open at start-up the contactor manager faults (latched, BUG-18).
+
+## Test infrastructure
+
+## XIL-DEC-001 – SIL by compiling the unchanged firmware for the PC
+- **Status:** proposed (implemented 2026-11-09)
+- **Requirements:** XIL-REQ-001, -002
+- **Context:** bugs in protection logic, timing and CAN encoding can only be found reliably when the real code runs against realistic devices.
+- **Options:** A: compile `src/` with g++ as a DLL against stubs of Arduino/ACAN_T4/EEPROM and drive it from Python through a small C ABI (time, CAN queues, pins, serial, EEPROM, probes); B: re-implement the logic in Python (no evidence for the real code); C: QEMU/Renode emulation of the i.MX RT1062 (exact, but no ready Teensy 4.1 model, slow, much effort).
+- **Decision:** A. `src/` is compiled unchanged; the real TaskScheduler from `.pio/libdeps` is used when present. Virtual time: 100 µs per `loop()` pass, busy waits and `delay()` advance time and keep the models running.
+- **Consequences:** no instruction timing, interrupt or flash behaviour; Teensy start-up is modelled as a 300 ms boot delay. One DLL copy per instance gives fresh static state per test. About 1.5–2× real time on this PC.
+
+## XIL-DEC-002 – Python models and a generic bench framework
+- **Status:** proposed
+- **Requirements:** XIL-REQ-003…-008
+- **Decision:** devices (IVT-S, BMW i3 CMUs, VCU) and physics (cells, thermal, HV circuit with contactors, precharge, DC link) are Python nodes with declared parameters (set points and fault injections). The framework `xil/xilbench` knows nothing about this BMS; the project adapter is `xil/teensy_bms`. The framework is a separate Python package with its own README/requirements so it can move to its own repository.
+- **Consequences:** model accuracy is limited (assumptions listed in `xil/teensy_bms/README.md`); every new ECU needs its own adapter (build spec, probes, models, layout).
+
+## XIL-DEC-003 – Hardware CAN access through channel strings (GVRET, SLCAN, python-can)
+- **Status:** proposed
+- **Requirements:** XIL-REQ-004, -005
+- **Decision:** every logical bus is either virtual or mapped to a hardware channel: `gvret:COMx#n` / `gvret-tcp:host:port#n` (own implementation, multi-bus), `slcan:COMx` / `canivore:<n>` (own SLCAN implementation compatible with the CANivore tool, incl. CAN FD frame syntax), any python-can interface (`pcan:…`, `kvaser:…`). As soon as one bus uses hardware the bench runs in real time.
+- **Consequences:** the same configuration file switches between SIL, HIL (real Teensy) and mixed set-ups (simulated Teensy against a real VCU). Digital IO of the real Teensy (contactor coils/feedback) is not yet connected in HIL (Q-21).
+
+## XIL-DEC-004 – Web dashboard generated from a layout
+- **Status:** proposed
+- **Requirements:** XIL-REQ-007
+- **Decision:** FastAPI + WebSocket (5 Hz), static vanilla-JS page without build step; the project supplies a layout (tabs with panels: schematic SVG with data bindings, tables, charts, heatmaps, CAN trace, console, parameter/fault controls).
+- **Consequences:** no CDN at run time (works offline); charts are simple canvas plots. Exception, vendored locally: elkjs 0.9.3 (EPL-2.0) for the layout of the state charts (XIL-DEC-007).
+
+## XIL-DEC-005 – Task trace by instrumenting a copy of the scheduler library
+- **Status:** proposed (implemented 2026-11-09)
+- **Requirements:** XIL-REQ-012
+- **Context:** an AUTOSAR-style timing view needs start and end of every task run; `src/` must stay unchanged.
+- **Options:** A: copy TaskScheduler at build time and wrap the callback call in `Scheduler::execute()` with hooks into the harness; B: wrap callbacks via macros in `src/` (changes the firmware); C: sample `millis()` per loop pass (no task identity).
+- **Decision:** A. Text patch in `xilbench/tasktrace.py`; if the library layout is unknown the original library is used and the view stays empty. Task names come from the DLL symbol table (`nm`).
+- **Consequences:** activation and period follow the real scheduler in virtual time; CET is host time, not target timing. Target timing needs measurements on hardware (Q-33).
+
+## XIL-DEC-006 – Server-side change-based recorder
+- **Status:** proposed (implemented 2026-11-09)
+- **Requirements:** XIL-REQ-013
+- **Decision:** the bench samples all signals every 20 ms and stores only changes; parameter sets are stored at their exact time; selected signals (state machines) are read every 1 ms tick through single-probe reads. In memory (5 runs, 1 h each), CSV export.
+- **Consequences:** complete and independent of the browser. Extended to disk storage, playback and re-runs by XIL-DEC-008.
+
+## XIL-DEC-007 – State charts laid out with ELK
+- **Status:** proposed (implemented 2026-11-09)
+- **Requirements:** XIL-REQ-014
+- **Options:** A: elkjs (layered layout with hierarchy, edge labels, spline routing); B: dagre (no superstates, no longer maintained); C: Mermaid state diagrams (fixed styling, no live animation); D: hand-placed coordinates (previous version, does not scale).
+- **Decision:** A, rendered as own SVG in Stateflow style. Chart models live in the project adapter (`teensy_bms/web/sl_charts.py`).
+- **Consequences:** 1.6 MB vendored file; chart models must follow `src/` – TC-XIL-06 finds observed transitions missing in the model.
+
+## XIL-DEC-008 – Run store on disk, playback from the recording, re-run instead of snapshots
+- **Status:** proposed (implemented 2026-11-09)
+- **Requirements:** XIL-REQ-015
+- **Context:** results must be rewindable; the owner wants all signals and CAN frames recorded by default, not in git.
+- **Options:** A: own append-only files per run (fixed-size binary records + JSONL), export to MDF4/BLF/ASC on demand; B: write MDF4 directly (needs asammdf at run time, no append after a crash); C: SQLite (slower inserts, larger files). For "continue from t": D: re-run from the start state with the recorded inputs; E: snapshot the firmware memory (DLL data/bss, heap, harness state; fragile, DLL-specific).
+- **Decision:** A and D. Records are in time order, so windows are found by binary search; playback is server-side per browser window over the existing websocket (same message format, so every view works unchanged).
+- **Consequences:** about 400 MB/h (drive cycle: task runs 175, signals 140, CAN 80 MB/h), limit 50 runs / 5 GB; standard formats via export. Re-runs need a deterministic bench: all models must reset to the same state (shunt noise is reseeded on reset, bus load is reset), inputs must go through `Bench.set` / `write_console` (test code that changes nodes directly is not recorded; the comparison then reports the first difference). Runs with real hardware are marked not reproducible. Re-run time grows with the branch time (~0.6 s per simulated second).
