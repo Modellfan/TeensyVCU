@@ -99,8 +99,31 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
 {
     if (param::state == ShuntState::FAULT)
     {
+        state_ = CoulombCountingState::FAULT;
+        // Keep charge frame synchronized even in fault so persistence can
+        // correctly rebase b_as/q_low_as after a shunt error.
+        q_as_ = param::as;
+        if (C_as_ > 0.0f)
+        {
+            soc_cc_ = (q_as_ - b_as_) / C_as_;
+            soc_cc_ = std::clamp(soc_cc_, 0.0f, 1.0f);
+        }
+        else
+        {
+            soc_cc_ = 0.0f;
+        }
+        ocv_valid_ = false;
+        soc_ocv_ = 0.0f;
         publish_params_();
         return;
+    }
+
+    // Shunt recovered (see Shunt_IVTS::maybeRecoverFromFault_): leave FAULT and
+    // restart integration timing so the fault period is not integrated as one step.
+    if (state_ == CoulombCountingState::FAULT)
+    {
+        state_ = CoulombCountingState::INIT;
+        last_update_ms_ = 0U;
     }
 
     if (state_ == CoulombCountingState::INIT)

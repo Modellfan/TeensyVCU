@@ -33,6 +33,8 @@ enum ShuntDTC : uint16_t
   SHUNT_DTC_STATUS_WH_ERROR = 1 << 11,
 };
 
+static constexpr uint8_t SHUNT_STATUS_CONSECUTIVE_FAULT_LIMIT = 5;
+
 namespace param
 {
   extern float current;
@@ -72,6 +74,19 @@ public:
     uint8_t counter = 0;                      // cyclic counter 0..15
   };
 
+  enum class StatusChannel : uint8_t
+  {
+    I = 0,
+    U1,
+    U2,
+    U3,
+    T,
+    W,
+    As,
+    Wh,
+    COUNT
+  };
+
   Shunt_IVTS() = default;
 
   // Call once at startup
@@ -106,6 +121,10 @@ public:
     _st_W = StatusBits{};
     _st_As = StatusBits{};
     _st_Wh = StatusBits{};
+    for (uint8_t i = 0; i < static_cast<uint8_t>(StatusChannel::COUNT); ++i)
+    {
+      _status_fault_streak[i] = 0U;
+    }
 
     param::current = 0.0f;
     param::u_input_hvbox = 0.0f;
@@ -165,7 +184,7 @@ public:
     case ID_I:
     { // Current [1 mA / LSB]
       _st_I = parseStatus_(b1);
-      setStatusDtc_(_st_I, SHUNT_DTC_STATUS_I_ERROR);
+      handleStatusFault_(_st_I, SHUNT_DTC_STATUS_I_ERROR, StatusChannel::I);
       if (!_st_I.system_err)
       {
         // Flip IVT-S sign so discharge is negative and charge is positive.
@@ -195,7 +214,7 @@ public:
     case ID_U1:
     { // Voltage 1 [1 mV / LSB]
       _st_U1 = parseStatus_(b1);
-      setStatusDtc_(_st_U1, SHUNT_DTC_STATUS_U1_ERROR);
+      handleStatusFault_(_st_U1, SHUNT_DTC_STATUS_U1_ERROR, StatusChannel::U1);
       if (!_st_U1.system_err)
       {
         _u1_V = raw / 1000.0f;
@@ -208,7 +227,7 @@ public:
     case ID_U2:
     { // Voltage 2 [1 mV / LSB]
       _st_U2 = parseStatus_(b1);
-      setStatusDtc_(_st_U2, SHUNT_DTC_STATUS_U2_ERROR);
+      handleStatusFault_(_st_U2, SHUNT_DTC_STATUS_U2_ERROR, StatusChannel::U2);
       if (!_st_U2.system_err)
       {
         _u2_V = raw / 1000.0f;
@@ -221,7 +240,7 @@ public:
     case ID_U3:
     { // Voltage 3 [1 mV / LSB]
       _st_U3 = parseStatus_(b1);
-      setStatusDtc_(_st_U3, SHUNT_DTC_STATUS_U3_ERROR);
+      handleStatusFault_(_st_U3, SHUNT_DTC_STATUS_U3_ERROR, StatusChannel::U3);
       if (!_st_U3.system_err)
       {
         _u3_V = raw / 1000.0f;
@@ -234,7 +253,7 @@ public:
     case ID_T:
     { // Temperature [0.1 C / LSB]
       _st_T = parseStatus_(b1);
-      setStatusDtc_(_st_T, SHUNT_DTC_STATUS_T_ERROR);
+      handleStatusFault_(_st_T, SHUNT_DTC_STATUS_T_ERROR, StatusChannel::T);
       if (!_st_T.system_err)
       {
         _temp_C = raw / 10.0f;
@@ -256,7 +275,7 @@ public:
     case ID_W:
     { // Power [1 W / LSB]
       _st_W = parseStatus_(b1);
-      setStatusDtc_(_st_W, SHUNT_DTC_STATUS_W_ERROR);
+      handleStatusFault_(_st_W, SHUNT_DTC_STATUS_W_ERROR, StatusChannel::W);
       if (!_st_W.system_err)
       {
         // Keep sign convention aligned with current decode.
@@ -270,7 +289,7 @@ public:
     case ID_As:
     { // Charge [1 As / LSB]
       _st_As = parseStatus_(b1);
-      setStatusDtc_(_st_As, SHUNT_DTC_STATUS_AS_ERROR);
+      handleStatusFault_(_st_As, SHUNT_DTC_STATUS_AS_ERROR, StatusChannel::As);
       if (!_st_As.system_err)
       {
         // IVT-S provides an absolute counter. Convert to a software-relative
@@ -286,7 +305,7 @@ public:
     case ID_Wh:
     { // Energy [1 Wh / LSB]
       _st_Wh = parseStatus_(b1);
-      setStatusDtc_(_st_Wh, SHUNT_DTC_STATUS_WH_ERROR);
+      handleStatusFault_(_st_Wh, SHUNT_DTC_STATUS_WH_ERROR, StatusChannel::Wh);
       if (!_st_Wh.system_err)
       {
         // IVT-S provides an absolute counter. Convert to software-relative form.
@@ -676,11 +695,32 @@ private:
     }
   }
 
-  void setStatusDtc_(const StatusBits &status, ShuntDTC flag)
+  void handleStatusFault_(const StatusBits &status, ShuntDTC flag, StatusChannel channel)
   {
+    const uint8_t idx = static_cast<uint8_t>(channel);
+    if (idx >= static_cast<uint8_t>(StatusChannel::COUNT))
+    {
+      return;
+    }
+
     if (hasStatusError_(status))
     {
-      setDtcFlag_(flag);
+      if (_status_fault_streak[idx] < 0xFFU)
+      {
+        _status_fault_streak[idx]++;
+      }
+
+      if (_status_fault_streak[idx] >= SHUNT_STATUS_CONSECUTIVE_FAULT_LIMIT)
+      {
+        setDtcFlag_(flag);
+        _state = STATE::FAULT;
+        param::state = _state;
+      }
+    }
+    else
+    {
+      // Healing path: any valid frame for this message clears its streak.
+      _status_fault_streak[idx] = 0U;
     }
   }
 
@@ -737,4 +777,5 @@ private:
   StatusBits _st_W;
   StatusBits _st_As;
   StatusBits _st_Wh;
+  uint8_t _status_fault_streak[static_cast<uint8_t>(StatusChannel::COUNT)] = {0};
 };

@@ -34,6 +34,8 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     ready_to_shutdown = false;
     vehicle_state = STATE_SLEEP;
     last_vehicle_state = STATE_SLEEP;
+    last_shunt_state = ShuntState::INIT;
+    shunt_fault_snapshot_taken = false;
     msg1_counter = 0;
     msg2_counter = 0;
     msg3_counter = 0;
@@ -156,6 +158,18 @@ void BMS::update_state_machine()
         max_charge_current = 0.0f;
         return;
     }
+
+    // On first shunt fault edge, persist and rebase coulomb model immediately.
+    if (shunt_state == ShuntState::FAULT && last_shunt_state != ShuntState::FAULT && !shunt_fault_snapshot_taken)
+    {
+        store_persistent_and_reset_q_as();
+        shunt_fault_snapshot_taken = true;
+    }
+    else if (shunt_state != ShuntState::FAULT)
+    {
+        shunt_fault_snapshot_taken = false;
+    }
+    last_shunt_state = shunt_state;
 
     // Transition to fault state whenever a critical component reports a fault
     if (pack_state == BatteryPack::FAULT ||
@@ -712,6 +726,9 @@ PersistentDataStorage::PersistentData BMS::collect_persistent_data() const
 
 void BMS::store_persistent_and_reset_q_as()
 {
+    // Ensure q_as param reflects the latest shunt counter before rebasing.
+    update_soc_coulomb_counting();
+
     const PersistentDataStorage::PersistentData data = collect_persistent_data();
     persistent_storage.save(data);
 
