@@ -1,4 +1,4 @@
-"""Current limit chain (BMS-REQ-013, BMS-DEC-011) and shunt counter restart (BMS-REQ-017).
+"""Current limit chain (BMS-REQ-013, BMS-DEC-012) and shunt counter restart (BMS-REQ-017).
 
 Minimal chain: table (coldest sensor) x voltage derating x high-temperature derating (hottest
 sensor) -> invalid cell data 0 A -> state selection -> rate limiter (only while the state stays

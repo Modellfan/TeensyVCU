@@ -81,7 +81,7 @@ Contactormanager::State Contactormanager::getState()
 void Contactormanager::update()
 {
     // While the contactors are closed a fault must not switch the coils off (opening while
-    // driving destroys the motor, BMS-DEC-012): the fault is reported and the contactors open
+    // driving destroys the motor, BMS-DEC-013): the fault is reported and the contactors open
     // only on the VCU's open request.
     setHoldOnFault_(_currentState == CLOSED);
 

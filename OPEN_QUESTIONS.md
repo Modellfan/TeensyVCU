@@ -62,18 +62,18 @@ for SavvyCAN and the ZombieVerter side? **Recommendation:** yes.
 | fault | > 4.20 V for 1 s | < 2.50 V for 2 s | fault, open contactors (when current low / after T) |
 Datasheet values (Samsung SDI 94 Ah): please confirm the safety limits (settings.h has 4.25 / 1.5 V).
 
-**Q-08 Temperature limits.** *Partly decided 2026-12-16 → BMS-DEC-011: hottest sensor derates 45 → 60 °C to 0 A. Open: fault at 65 °C? charging below 0 °C only per table?* Charging below 0 °C: limit from table only, or forbidden? High
+**Q-08 Temperature limits.** *Partly decided 2026-12-16 → BMS-DEC-012: hottest sensor derates 45 → 60 °C to 0 A. Open: fault at 65 °C? charging below 0 °C only per table?* Charging below 0 °C: limit from table only, or forbidden? High
 temperature: derate from 45 °C, 0 A at 60 °C, fault at 65 °C? Use hottest sensor for high-T
 limits (proposal in BMS-REQ-013)?
 
-**Q-09 Reaction to VCU timeout.** *Decided 2026-12-16 → BMS-DEC-012: flag only, contactors keep their state.* Proposal: after 300 ms timeout → limits 0 A; if current
+**Q-09 Reaction to VCU timeout.** *Decided 2026-12-16 → BMS-DEC-013: flag only, contactors keep their state.* Proposal: after 300 ms timeout → limits 0 A; if current
 < 2 A open contactors after 1 s; while current flows keep closed max. 5 s, then open anyway.
 Acceptable while driving at speed?
 
-**Q-10 Fault reaction table.** *Contactor part decided 2026-12-16 → BMS-DEC-012: the BMS never opens on a fault, only the VCU opens.* Which faults open the contactors and how? Proposal:
+**Q-10 Fault reaction table.** *Contactor part decided 2026-12-16 → BMS-DEC-013: the BMS never opens on a fault, only the VCU opens.* Which faults open the contactors and how? Proposal:
 CMU lost / implausible → open when current < 2 A or after 5 s; shunt fault → open after 2 s
 (current unknown); contactor fault → coils already off; HV monitor fault → no close allowed.
-*Limp home decided 2026-12-16 → BMS-DEC-011: as in `BMS Calculation.md`, ≥ 50 A discharge in FAULT also without cell data, 0 A charge.* Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
+*Limp home decided 2026-12-16 → BMS-DEC-012: as in `BMS Calculation.md`, ≥ 50 A discharge in FAULT also without cell data, 0 A charge.* Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
 Console `c`/`o`/`b`/`v` disabled when a VCU is present?
 
 **Q-11 Open request under load.** Today: never opens while |I| > 2 A. Proposal: warning after
@@ -88,7 +88,7 @@ in 0x437) or power cycle only? Should CRC errors become a fault above a rate
 relay after the positive closed? Real values: precharge resistor (Ω, W), DC-link capacitance,
 inverter/DC-DC enable during precharge (model assumes none)?
 
-**Q-14 Shunt fault while HV is on.** *Decided 2026-12-16 → BMS-DEC-012: no opening by the BMS; limits per BMS-DEC-011.* What should happen with the frozen current value (BUG-06)?
+**Q-14 Shunt fault while HV is on.** *Decided 2026-12-16 → BMS-DEC-013: no opening by the BMS; limits per BMS-DEC-012.* What should happen with the frozen current value (BUG-06)?
 Proposal: treat current as invalid → limits 0 A, open after 2 s.
 
 ## Block 5 – Estimation and display (10 min)
@@ -96,16 +96,16 @@ Proposal: treat current as invalid → limits 0 A, open after 2 s.
 **Q-15 SOC initialisation.** Proposal: if no valid persistent data or |SOC_cc − SOC_ocv| > 10 %
 after ≥ 30 min rest (or at start-up after the shunt's first 15 s rest): set SOC from OCV.
 
-**Q-16 Current limit chain.** *Decided 2026-12-16 → BMS-DEC-011: minimal chain now, continuous limits in 0x41C, ramp up 20 A/s; RMS/EMA limiter and dynamic voltage limit later.* Implement the full chain from `BMS Calculation.md` +
+**Q-16 Current limit chain.** *Decided 2026-12-16 → BMS-DEC-012: minimal chain now, continuous limits in 0x41C, ramp up 20 A/s; RMS/EMA limiter and dynamic voltage limit later.* Implement the full chain from `BMS Calculation.md` +
 `Operating Current Limiter.tex` now, or first a minimal version (table × derating, min with
 limp-home, rate limit)? Send continuous or peak limits in 0x41C?
 
-**Q-17 ECC constants.** *Decided 2026-12-16 → BMS-DEC-010: code constants, once per cycle with α = 0.25, regions on soc_ocv, mid correction > 5 %.* Code (b_frac 1.5, step 0.01, SOH ≤ 1.5) or documentation (0.10, 0.001,
+**Q-17 ECC constants.** *Decided 2026-12-16 → BMS-DEC-011: code constants, once per cycle with α = 0.25, regions on soc_ocv, mid correction > 5 %.* Code (b_frac 1.5, step 0.01, SOH ≤ 1.5) or documentation (0.10, 0.001,
 ≤ 2.0)? Capacity update once per cycle instead of every second? If once per cycle with α = 0.1,
 the BMS-REQ-018 acceptance (SOH 0.85 ± 0.05 after one cycle) must change (e.g. after N cycles).
 Gate the anchors on soc_ocv instead of soc_cc (BUG-07, BUG-40)?
 
-**Q-34 Rest criterion for OCV.** *Decided 2026-12-16 → BMS-DEC-009 (60 s, 10 A, every state); a relaxation log is still welcome.* |I| < 10 A for 15 s (code). With the pack model's relaxation
+**Q-34 Rest criterion for OCV.** *Decided 2026-12-16 → BMS-DEC-010 (60 s, 10 A, every state); a relaxation log is still welcome.* |I| < 10 A for 15 s (code). With the pack model's relaxation
 (0.4 mΩ, τ 20 s, not measured) the low anchor after a 100 A discharge dips to 12.6 % at true
 15 % and recovers to 13.7 % after 60 s (U TC-SOC-10). Real i3 cells relax over minutes. Measure the
 relaxation once on the car (voltage log after a drive) and choose rest time / threshold from it?
@@ -159,8 +159,8 @@ or cycle counter over serial) to calibrate the CET factor of the Task timing vie
 the low and the high anchor shunt offset and balancing current (not seen by the shunt) add up;
 a published method limits the time between the two rest points. Drop the anchor after e.g. 7 days?
 
-**Q-36 Limp-home floor outside FAULT.** *Decided 2026-12-16 → BMS-DEC-011: hard floor in every state.* `BMS Calculation.md` draws the 50 A limp-home floor without
-a state condition. BMS-DEC-011 applies it only in FAULT, because in OPERATING it would override
+**Q-36 Limp-home floor outside FAULT.** *Decided 2026-12-16 → BMS-DEC-012: hard floor in every state.* `BMS Calculation.md` draws the 50 A limp-home floor without
+a state condition. BMS-DEC-012 applies it only in FAULT, because in OPERATING it would override
 the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 
 ## Review findings that need no decision (FYI)

@@ -10,7 +10,7 @@ CMUs, shunt, VCU and HV circuit.
 former working-copy changes as commit "WIP: persist coulomb state on shunt fault edge"): full SIL
 suite re-run, bench adapted to the new BMS state `SHUTDOWN` and the 3000 ms precharge timeout.
 SOC/SOH algorithm checked at unit level (`xil/teensy_bms/tests/test_soh.py`); new finding BUG-40.
-On the same branch BUG-07, BUG-24 and BUG-40 were then fixed (Q-17, BMS-DEC-009/-010); their
+On the same branch BUG-07, BUG-24 and BUG-40 were then fixed (Q-17, BMS-DEC-010/-011); their
 tests are green and no longer `xfail`.
 
 **GitHub:** every finding is also an issue (#85–#121, labels `bug` + `severity:*`), created 2026-11-09.
@@ -33,8 +33,8 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed on `sil/soc-soh`** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
 | BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
-| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-012); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
-| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-011/-012) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
+| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-013); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
+| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed on `sil/soc-soh`** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
@@ -100,7 +100,7 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   derating → RMS/EWMA limiter → min-select → limp-home → rate limiter, and write the result to
   `max_*_current`.
 
-**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Minimal chain per BMS-DEC-011 in `BMS::update_current_limits()`
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Minimal chain per BMS-DEC-012 in `BMS::update_current_limits()`
 (100 ms): continuous table (coldest sensor) × voltage derating × high-temperature derating
 (hottest sensor, 45 → 60 °C) → 0 A with implausible cell data → limp home in FAULT → rate limiter
 (up 20 A/s, down at once). SIL TC-LIM-01, TC-LIM-05…-09 pass. RMS/EMA limiter, dynamic voltage
@@ -157,7 +157,7 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-PROT-01, -02, -03.
 - **Fix:** add warning/fault thresholds with debounce for cell V and T, reduce the limits to 0
   (with warning on CAN), and open the contactors at the safety limits (see BUG-05).
-- **Partly addressed on `sil/soc-soh` (BMS-DEC-011):** the sent limits now go to 0 A at the
+- **Partly addressed on `sil/soc-soh` (BMS-DEC-012):** the sent limits now go to 0 A at the
   operating voltage limits (derating) and from 60 °C (hottest sensor). Still missing: warning/fault,
   debounce, contactor reaction; TC-PROT-01…-03 stay xfail for that part.
 
@@ -166,12 +166,12 @@ which is never written (BUG-22).
 - **Effect:** the last contactor command stays active. If the VCU crashes while HV is on, the
   contactors remain closed indefinitely; the BMS keeps balancing based on a stale vehicle state.
 - **Evidence:** SIL TC-FLT-01 (VCU silent 4 s → contactors still CLOSED).
-- **Owner decision 2026-12-16 (BMS-DEC-012):** the contactors keep their state on VCU loss; the
+- **Owner decision 2026-12-16 (BMS-DEC-013):** the contactors keep their state on VCU loss; the
   BMS only flags the timeout. TC-FLT-01 now checks that. Remaining finding: balancing keeps using
   the last vehicle state.
 
 ### BUG-05 – BMS FAULT does not open the contactors
-**Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-012, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
+**Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-013, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
 - **Where:** `battery_manager.cpp:186-199` "Stay in fault until power cycle; keep contactors as-is";
   limp-home values `:177-178`.
 - **Effect:** with all CMUs lost (no cell data at all) the contactors stay closed and the BMS
@@ -179,7 +179,7 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-FLT-02 (xfail), TC-FLT-03 (characterisation: 50 A / 0 A in FAULT).
 - **Open question:** which faults must open the contactors (immediately / when current is low /
   after a timeout)?
-- **Owner decision 2026-12-16 (Q-10, BMS-DEC-011):** limp home stays as in `BMS Calculation.md`:
+- **Owner decision 2026-12-16 (Q-10, BMS-DEC-012):** limp home stays as in `BMS Calculation.md`:
   in FAULT the discharge limit is at least 50 A, also without cell data; charge 0 A. Only the
   contactor part of this bug remains.
 

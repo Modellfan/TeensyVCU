@@ -112,7 +112,7 @@
 #define BMS_LIMP_HOME_DISCHARGE_CURRENT 50.0f
 #define BMS_LIMP_HOME_CHARGE_CURRENT    0.0f
 
-// Current limit chain (BMS-REQ-013, BMS-DEC-011)
+// Current limit chain (BMS-REQ-013, BMS-DEC-012)
 // High-temperature derating with the hottest sensor: 100 % up to START, linear to 0 A at END.
 #define BMS_HIGH_TEMP_DERATE_START_C 45.0f
 #define BMS_HIGH_TEMP_DERATE_END_C   60.0f

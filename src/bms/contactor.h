@@ -43,7 +43,7 @@ public:
     void update();
     void setFeedbackDisabled(bool disabled);
     // While set, a detected fault keeps the coil as it is (no switch-off while driving,
-    // BMS-DEC-012). Clearing it switches the coil off if the contactor is in FAULT.
+    // BMS-DEC-013). Clearing it switches the coil off if the contactor is in FAULT.
     void setHoldOnFault(bool hold);
     bool isFeedbackDisabled() const { return _feedbackDisabled; }
 

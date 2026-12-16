@@ -210,12 +210,12 @@ void BMS::update_state_machine()
         return;
     }
 
-    // A contactor fault while closed keeps the contactors closed (BMS-DEC-012) but is a fault.
+    // A contactor fault while closed keeps the contactors closed (BMS-DEC-013) but is a fault.
     const bool contactor_fault =
         (contactor_state == Contactormanager::FAULT) || contactorManager.isFaultPending();
 
     // Transition to fault state whenever a critical component reports a fault.
-    // A BMS FAULT never opens the contactors (BMS-REQ-016, BMS-DEC-012).
+    // A BMS FAULT never opens the contactors (BMS-REQ-016, BMS-DEC-013).
     if (pack_state == BatteryPack::FAULT ||
         contactor_fault ||
         shunt_state == ShuntState::FAULT)
@@ -232,7 +232,7 @@ void BMS::update_state_machine()
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_SHUNT_FAULT);
         }
-        state = FAULT; // limits: update_current_limits(); contactors stay as they are (BMS-DEC-012)
+        state = FAULT; // limits: update_current_limits(); contactors stay as they are (BMS-DEC-013)
         return;
     }
 
@@ -473,7 +473,7 @@ void BMS::calculate_rms_ema() {}
 
 void BMS::calculate_dynamic_voltage_limit() {}
 
-// Current limit chain, minimal version (BMS-REQ-013, BMS-DEC-011):
+// Current limit chain, minimal version (BMS-REQ-013, BMS-DEC-012):
 // table (coldest sensor) x voltage derating x high-temperature derating (hottest sensor)
 // -> invalid cell data: 0 A -> state selection -> rate limiter (only while the state stays
 // the same) -> discharge never below the limp-home current, in every state (owner decision).
@@ -569,7 +569,7 @@ void BMS::rate_limit_current()
         max_charge_current = std::min(current_limit_selected_charge, max_charge_current + step);
     }
 
-    // Owner decision (BMS-DEC-011): the discharge limit sent to the VCU is never below the
+    // Owner decision (BMS-DEC-012): the discharge limit sent to the VCU is never below the
     // limp-home current, in every state and whatever the other limits say.
     max_discharge_current = std::max(current_limit_final, BMS_LIMP_HOME_DISCHARGE_CURRENT);
 }

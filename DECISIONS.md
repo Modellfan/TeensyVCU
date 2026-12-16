@@ -34,40 +34,40 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing)
 - **Requirements:** BMS-REQ-017, -018, -019
 - **Decision:** model q = b + C·SOC, OCV anchors below 20 % and above 80 % SOC, values stored rebased to the shunt counter in a 16-slot EEPROM ring with record CRC and version 13.
-- **Consequences:** no SOC without stored data (BUG-07, fixed by BMS-DEC-010); constants deviated from the documented pseudocode (document aligned 2026-12-16).
+- **Consequences:** no SOC without stored data (BUG-07, fixed by BMS-DEC-011); constants deviated from the documented pseudocode (document aligned 2026-12-16).
 
-## BMS-DEC-009 – OCV rest criterion: |I| < 10 A for 60 s in every vehicle state
+## BMS-DEC-010 – OCV rest criterion: |I| < 10 A for 60 s in every vehicle state
 - **Status:** accepted (owner, 2026-12-16; resolves Q-34)
 - **Requirements:** BMS-REQ-017, -018
 - **Decision:** the OCV counts as valid after 60 s with |I| < 10 A (was 15 s). The current threshold stays 10 A. The rest timer runs in every vehicle state in which the BMS is powered; there is no OCV from the time the vehicle is off.
 - **Alternatives:** 15 s (OCV still relaxing: anchor 1–4 % off in the model); 120–300 s or < 2 A (more accurate, but rarely reached with the vehicle switched on, so the SOC would hardly ever be corrected); only STANDBY/CHARGE (fewer chances).
 - **Consequences:** fewer, better OCV samples; residual relaxation error remains (cell relaxation not measured, pack model R1/τ assumed). Revisit with a measured relaxation log.
 
-## BMS-DEC-010 – SOC/SOH learning driven by the measured OCV
+## BMS-DEC-011 – SOC/SOH learning driven by the measured OCV
 - **Status:** accepted (owner, 2026-12-16; resolves Q-17)
 - **Requirements:** BMS-REQ-017, -018
 - **Decision:** the low/high regions and the low anchor use the OCV SOC (`soc_ocv`), not the counted SOC. Outside the low region the offset `b` is corrected only when OCV and count differ by more than 5 % (until < 0.5 %). The capacity is updated once per cycle (anchor cleared after the update) with weight α = 0.25. Constants stay as in the code (`b_frac` 1.5, step 1 % of C per second); the ECC document follows the code.
 - **Alternatives:** gating on `soc_cc` as in the original pseudocode (a wrong estimate never corrects itself, BUG-07/-38); update every second (one bad OCV sample overwrites C, BUG-24); α = 0.1 (robust but ~20 cycles to follow a change); correcting `b` at any deviation (SOC jitter in the flat middle of the OCV curve).
-- **Consequences:** fresh start and drifted SOC are corrected after a rest; SOC can jump by up to a few % when a correction runs (rate ≤ 1 % of C per second). The quality of every correction now depends fully on the OCV table (BUG-02, fixed on `sil/soc-soh`, was a precondition) and on the rest criterion (BMS-DEC-009).
+- **Consequences:** fresh start and drifted SOC are corrected after a rest; SOC can jump by up to a few % when a correction runs (rate ≤ 1 % of C per second). The quality of every correction now depends fully on the OCV table (BUG-02, fixed on `sil/soc-soh`, was a precondition) and on the rest criterion (BMS-DEC-010).
 
-## BMS-DEC-011 – Current limit chain, minimal version
+## BMS-DEC-012 – Current limit chain, minimal version
 - **Status:** accepted (owner, 2026-12-16; resolves Q-08, Q-16 and the limp-home part of Q-10)
 - **Requirements:** BMS-REQ-013
 - **Decision:** every 100 ms: continuous-current table from the coldest sensor × cell-voltage derating × high-temperature derating from the hottest sensor (100 % up to 45 °C, linear to 0 A at 60 °C) → 0 A when the cell data are implausible (pack not OPERATING, temperature outside −40…80 °C, cell voltage outside 0.5…5 V) → state selection (OPERATING: chain; FAULT: charge 0 A; INIT/SHUTDOWN: 0 A) → rate limiter (on a state change the new value at once; within a state a lower limit at once, a higher limit with ≤ 20 A/s) → discharge = max(…, 50 A) in every state (hard limp-home floor, owner decision 2026-12-16, resolves Q-36) → 0x41C. The continuous (not peak) table is sent.
 - **Alternatives:** the full chain of `BMS Calculation.md` with the RMS/EMA limiter (`Operating Current Limiter.tex`) and the dynamic voltage limit from R0 (more parameters still open); sending peak limits (no thermal limit over time without the RMS limiter); limp home only with valid cell data, or no limp home (safer, but no limp-home drive without cell data).
 - **Consequences:** the VCU gets usable limits for the first time, right after start-up. The VCU may always draw 50 A discharge, also with empty cells (2.7 V), above 60 °C or without cell data (owner accepts this risk). Peak power is limited to the continuous value until the RMS limiter exists. Sentinel values of the pack helpers can no longer reach the table.
 
-## BMS-DEC-013 – OCV only from settled voltages; start-up rest
+## BMS-DEC-014 – OCV only from settled voltages; start-up rest
 - **Status:** accepted (owner, 2026-12-16; result of the state-of-the-art comparison, `documentation/Enhanced_Coulomb_Counting.md`)
 - **Requirements:** BMS-REQ-017, -018
-- **Decision:** in addition to BMS-DEC-009 the OCV counts only when the cell voltages have settled: the mean of the newest 5 and of the oldest 5 samples of a 30 s window (lowest and highest cell, 1 Hz) differ by ≤ 2 mV. Right after start-up, as long as no current ≥ 10 A has flowed, a settled voltage over the first 30 s means a long rest while the BMS was off, and the OCV counts after 30 s instead of 60 s. Not done: an age limit for the low anchor (Q-35, owner: not wanted) and separate OCV tables for charge and discharge (no measured data).
+- **Decision:** in addition to BMS-DEC-010 the OCV counts only when the cell voltages have settled: the mean of the newest 5 and of the oldest 5 samples of a 30 s window (lowest and highest cell, 1 Hz) differ by ≤ 2 mV. Right after start-up, as long as no current ≥ 10 A has flowed, a settled voltage over the first 30 s means a long rest while the BMS was off, and the OCV counts after 30 s instead of 60 s. Not done: an age limit for the low anchor (Q-35, owner: not wanted) and separate OCV tables for charge and discharge (no measured data).
 - **Alternatives:** start-up rest from the Teensy RTC (needs a coin cell at VBAT; off-time known exactly); a longer fixed rest time (fewer corrections).
 - **Consequences:** a relaxing voltage after a load (model: ~90 s after 100 A) no longer gives a wrong anchor; a BMS restart during a short stop is not taken for a long rest if the voltage still moves. With CMU noise above ~2 mV the OCV would never count: check the noise on the vehicle before relying on it.
 
-## BMS-DEC-012 – The BMS never opens the contactors on its own because of a fault
+## BMS-DEC-013 – The BMS never opens the contactors on its own because of a fault
 - **Status:** accepted (owner, 2026-12-16; resolves Q-09, the contactor part of Q-10 and Q-14)
 - **Requirements:** BMS-REQ-009, -011, -014, -016
-- **Decision:** BMS faults (cell data lost, cell voltage/temperature limits, shunt fault, VCU timeout) and contactor faults detected while the contactors are closed are reported (DTC, BMS FAULT, limits per BMS-DEC-011); the coils stay on. The contactors open only on the VCU's open request (normal opening, current check); after a fault while closed the manager then goes to FAULT and does not close again. Faults during closing, opening or while open still switch the coils off.
+- **Decision:** BMS faults (cell data lost, cell voltage/temperature limits, shunt fault, VCU timeout) and contactor faults detected while the contactors are closed are reported (DTC, BMS FAULT, limits per BMS-DEC-012); the coils stay on. The contactors open only on the VCU's open request (normal opening, current check); after a fault while closed the manager then goes to FAULT and does not close again. Faults during closing, opening or while open still switch the coils off.
 - **Alternatives:** open on safety limits or after a timeout when the current is low (protects the cells, but opening while the motor turns destroys the motor/inverter); open outside DRIVE only.
 - **Consequences:** the cell protection relies on the VCU reacting to the fault and the limits; the BMS has no last-resort isolation of its own. A stuck or crashed VCU leaves the contactors closed. Welded contactors are still detected on opening.
 

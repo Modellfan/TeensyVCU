@@ -187,7 +187,7 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
         soc_cc_ = 0.0f;
     }
 
-    // OCV validity: rest time and settled cell voltages (BMS-DEC-009, BMS-DEC-013).
+    // OCV validity: rest time and settled cell voltages (BMS-DEC-010, BMS-DEC-014).
     if (std::fabs(param::current) < CC_REST_THRESHOLD_A)
     {
         ocv_rest_timer_ += dt_s;

@@ -24,7 +24,7 @@ C_RATED = 94.0 * 3600.0  # CC_CAP_RATED_AS
 C_PERSIST_DEFAULT = 0.8 * C_RATED  # PersistentData::C_as default
 SHUNT_OPERATING, SHUNT_FAULT = 1, 2
 CC_INIT, CC_OPERATING, CC_FAULT = 0, 1, 2
-REST = 120  # s; OCV valid after 60 s (BMS-DEC-009) plus time for the b/C updates
+REST = 120  # s; OCV valid after 60 s (BMS-DEC-010) plus time for the b/C updates
 G_SOC, G_B, G_C, G_SOH, G_LOW, G_QLOW, G_SOCLOW, G_ABOVE, G_OCVV, G_SOCOCV, G_STATE, G_Q = range(12)
 
 
@@ -231,7 +231,7 @@ def test_tc_soc_09_mid_soc_drift_corrected(L):
 def test_tc_soc_10_anchor_after_discharge_with_relaxation(L):
     """TC-SOC-10 (BMS-REQ-017/-018): discharge at 100 A to 15 %, then rest 2 min with cell relaxation
     (pack model RC: 0.4 mOhm, tau 20 s). The low anchor must end within 1.5 % of the true SOC
-    The RC values are model assumptions, not measured on the i3 cells (BMS-DEC-009). Before the change
+    The RC values are model assumptions, not measured on the i3 cells (BMS-DEC-010). Before the change
     (15 s rest) the anchor read 12.6 % at 30 s and 13.7 % at 60 s of rest."""
     cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.40, rc=True)
     cy.discharge_to(0.15)
@@ -241,7 +241,7 @@ def test_tc_soc_10_anchor_after_discharge_with_relaxation(L):
 
 
 def test_tc_soc_11_ocv_needs_60s_rest(L):
-    """TC-SOC-11 (BMS-REQ-017, BMS-DEC-009): after the start-up phase the OCV is not used before 60 s with
+    """TC-SOC-11 (BMS-REQ-017, BMS-DEC-010): after the start-up phase the OCV is not used before 60 s with
     |I| < 10 A, and is used after 60 s. A current of 9 A counts as rest, 11 A restarts the timer."""
     cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.15, soc_est=0.19)
     cy.step(0.0)
@@ -260,7 +260,7 @@ def test_tc_soc_11_ocv_needs_60s_rest(L):
 
 
 def test_tc_soc_14_startup_rest_counts_after_30s(L):
-    """TC-SOC-14 (BMS-REQ-017, BMS-DEC-013): right after start-up with a settled voltage (long rest while
+    """TC-SOC-14 (BMS-REQ-017, BMS-DEC-014): right after start-up with a settled voltage (long rest while
     the BMS was off) the OCV counts after 30 s instead of 60 s."""
     cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.15, soc_est=0.19)
     cy.rest(25)
@@ -271,7 +271,7 @@ def test_tc_soc_14_startup_rest_counts_after_30s(L):
 
 
 def test_tc_soc_15_relaxing_voltage_is_not_an_ocv(L):
-    """TC-SOC-15 (BMS-REQ-017, BMS-DEC-013): after a 100 A discharge the cell voltage still relaxes
+    """TC-SOC-15 (BMS-REQ-017, BMS-DEC-014): after a 100 A discharge the cell voltage still relaxes
     (pack model RC, tau 20 s). After 60 s of rest it still changes by > 2 mV per 30 s, so the OCV is not
     valid yet; it becomes valid once the voltage has settled (~90 s). The same check stops a short stop
     after a BMS restart from counting as a long rest."""

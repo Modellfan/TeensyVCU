@@ -162,7 +162,7 @@ private:
     float current_limit_selected;  // After limp home logic
     float current_limit_final;     // After rate limiter
 
-    // Current limit chain (BMS-DEC-011), per direction
+    // Current limit chain (BMS-DEC-012), per direction
     bool limit_cell_data_valid;               // cell voltages/temperatures plausible
     float high_temp_derate;                   // 0..1 from the hottest sensor
     float current_limit_selected_discharge;   // after validity and limp-home selection
