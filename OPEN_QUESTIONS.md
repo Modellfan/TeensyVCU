@@ -6,6 +6,10 @@ Answers go into `REQUIREMENTS.md` / `DECISIONS.md` (status → approved/accepted
 
 ---
 
+Owner answers transferred on 2026-12-16 from
+[#127](https://github.com/Modellfan/TeensyVCU/issues/127#issuecomment-7776553882).
+Answered policy and remaining hardware/behaviour questions are distinguished below.
+
 ## Block 1 – Ground rules (5 min)
 
 **Q-01 Documentation language.** The repository is English; the RE-light skills and the other
@@ -27,9 +31,10 @@ then move; MIT if you want to reuse it in non-GPL projects.
 the CRC table and `PACK_WAIT_FOR_NUM_MODULES 7`. Correct? Will an 8th module ever come? (affects
 BUG-13 urgency).
 
-**Q-03 Negative contactor and supplies.** Who switches the negative contactor (ignition relay,
-VCU, BMS hardware)? Is it closed whenever the Teensy runs? Is the IVT-S powered from the same
-supply as the Teensy (affects BUG-37)? What drives the coil supply input (pin 6)?
+**Q-03 Negative contactor and supplies – partially answered.** Negative-contactor
+control and normal open states are confirmed in BMS-DEC-006 / owner comment #127.
+Still open: how are Teensy/BMS and IVT-S powered/woken, can either remain powered
+alone, what cuts BMS power after shutdown, and what drives pin 6?
 
 **Q-04 VCU.** Is the partner a ZombieVerter with a custom BMS module for 0x437/0x41A…0x41E?
 Which firmware/branch? Does it react to the limits in 0x41C? (Today they are 0 A, BUG-01 – does
@@ -66,30 +71,34 @@ Datasheet values (Samsung SDI 94 Ah): please confirm the safety limits (settings
 temperature: derate from 45 °C, 0 A at 60 °C, fault at 65 °C? Use hottest sensor for high-T
 limits (proposal in BMS-REQ-013)?
 
-**Q-09 Reaction to VCU timeout.** *Decided 2026-12-16 → BMS-DEC-013: flag only, contactors keep their state.* Proposal: after 300 ms timeout → limits 0 A; if current
-< 2 A open contactors after 1 s; while current flows keep closed max. 5 s, then open anyway.
-Acceptable while driving at speed?
+**Q-09 VCU timeout – decided 2026-12-16 → BMS-DEC-013.** Flag only; the contactors keep their
+state, also at low current (owner decision during the `sil/soc-soh` merge; supersedes the
+idle/open-at-low-current answer in #127). The earlier forced-open proposal is withdrawn.
 
-**Q-10 Fault reaction table.** *Contactor part decided 2026-12-16 → BMS-DEC-013: the BMS never opens on a fault, only the VCU opens.* Which faults open the contactors and how? Proposal:
-CMU lost / implausible → open when current < 2 A or after 5 s; shunt fault → open after 2 s
-(current unknown); contactor fault → coils already off; HV monitor fault → no close allowed.
-*Limp home decided 2026-12-16 → BMS-DEC-012: as in `BMS Calculation.md`, ≥ 50 A discharge in FAULT also without cell data, 0 A charge.* Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
-Console `c`/`o`/`b`/`v` disabled when a VCU is present?
+**Q-10 Fault reactions – partially answered.** Contactor part decided → BMS-DEC-013: the BMS
+never opens on a fault, only the VCU opens. Limp home decided → BMS-DEC-012 / #127: ≥ 50 A
+discharge in FAULT also without cell data, 0 A charge. Still open: individual fault
+recovery/exceptions, closing prerequisites (close requests only in BMS OPERATING?) and
+console-command permissions in the vehicle.
 
-**Q-11 Open request under load.** Today: never opens while |I| > 2 A. Proposal: warning after
-2 s, forced open after 10 s (contactor rated break current?).
+**Q-11 Opening under load – answered.** Retain the current gate (default 2 A);
+never force opening merely because a timer elapsed (BMS-REQ-008, BMS-DEC-009).
+The earlier forced-open proposal is withdrawn; stale/unknown current remains Q-14.
 
-**Q-12 Fault latching and reset.** Which faults may heal automatically (e.g. VCU timeout, HV
-monitor U1 missing, negative contactor not yet closed at start)? Reset by VCU command (new bit
-in 0x437) or power cycle only? Should CRC errors become a fault above a rate
-(`CMU_CRC_ERROR_THRESHOLD` = 3 exists but is unused)?
+**Q-12 Fault latching/reset – per-fault decisions.** No global recovery rule is
+approved. Normal negative-open without HV demand must not latch (#93/#102);
+recovery of other faults is decided individually (BMS-DEC-009). CRC error policy
+and any explicit reset command remain to be resolved in their respective issues.
 
-**Q-13 Precharge.** Default strategy VOLTAGE_MATCH instead of TIMED_DELAY? Open the precharge
-relay after the positive closed? Real values: precharge resistor (Ω, W), DC-link capacitance,
-inverter/DC-DC enable during precharge (model assumes none)?
+**Q-13 Precharge – policy answered, hardware facts open.** Strategies remain
+selectable/persistent; precharge stays closed during normal HV operation
+(BMS-DEC-006/-009). Still open: real resistor rating, DC-link capacitance,
+load enables during precharge and review of timed-precharge limitations (#101).
 
-**Q-14 Shunt fault while HV is on.** *Decided 2026-12-16 → BMS-DEC-013: no opening by the BMS; limits per BMS-DEC-012.* What should happen with the frozen current value (BUG-06)?
-Proposal: treat current as invalid → limits 0 A, open after 2 s.
+**Q-14 Shunt fault/current invalidity – partially decided.** While closed the BMS does not
+open on a shunt fault (BMS-DEC-013; limits per BMS-DEC-012). Still open: how to release a VCU
+open request when the measured current is frozen or unavailable (#90, BUG-06). The former
+proposal to open after 2 s is withdrawn (no forced opening under load).
 
 ## Block 5 – Estimation and display (10 min)
 
@@ -119,7 +128,9 @@ discharging, to full when charging? Average window 60 s ok?
 **Q-26 Balancing.** Conditions ok (STANDBY/CHARGE, ΔV > 50 mV, min cell > 3.6 V, T < 50 °C,
 target = min + 30 mV)? Should balancing run while the car sleeps (BMS powered?)
 
-**Q-27 Watchdog.** Enable WDT3 with 150 ms? Coils are then switched off by the reset.
+**Q-27 Watchdog – answered.** Keep it disabled on current hardware because a reset
+drops the contactor coils (BMS-REQ-024, BMS-DEC-009, #112). The old enable/150-ms
+proposal is superseded; no replacement hang-detection mechanism is approved.
 
 **Q-28 Store frequency.** Persist on every STANDBY transition (today) – fine, or additionally
 every N minutes while driving?

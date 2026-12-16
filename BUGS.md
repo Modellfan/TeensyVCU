@@ -172,6 +172,7 @@ which is never written (BUG-22).
 
 ### BUG-05 – BMS FAULT does not open the contactors
 **Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-013, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
+- **Owner policy (#127, 2026-12-16):** 50-A discharge / 0-A charge limp home and no blanket hard-open reaction are intended (BMS-DEC-009/-013). Limit enforcement relies on the VCU; individual fault/recovery rules remain open (BUG-18).
 - **Where:** `battery_manager.cpp:186-199` "Stay in fault until power cycle; keep contactors as-is";
   limp-home values `:177-178`.
 - **Effect:** with all CMUs lost (no cell data at all) the contactors stay closed and the BMS
@@ -195,7 +196,8 @@ which is never written (BUG-22).
 - **Evidence after fix (2026-12-16):** TC-CAN-08: 4 passed (OPEN, CLOSED, loaded, supply loss); Teensy 4.1 PlatformIO build passed. Both DBCs loaded with cantools in strict mode; five reference payloads decoded and re-encoded correctly, and all pre-existing message definitions stayed unchanged.
 - **Status:** fixed, owner reviewed and approved 2026-12-16. No hardware evidence or deployment; overall SIL result is recorded in TESTPLAN.md separately.
 
-### BUG-06 – Contactors can stay closed forever while current > 2 A
+### BUG-06 – Opening decisions with frozen/unknown current
+- **Owner policy update (2026-12-16):** Waiting above the current gate is intended; no forced-opening timeout is wanted (#127/BMS-REQ-008). The remaining issue is current validity / what to do when current is unavailable. Historical tests expecting forced opening need revised oracles.
 - **Where:** `contactor_manager.cpp:185` `if (canOpenPositiveContactor())`, `:545-548`
   uses `param::current`, which freezes at the last value when the shunt faults (`current.h`
   only writes it on a valid frame).
@@ -337,7 +339,8 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Effect:** only the last cause is visible (e.g. supply lost **and** negative open → only NEG_FAULT).
 - **Evidence:** SIL TC-CON-15.
 
-### BUG-17 – Precharge without voltage check; precharge relay stays closed
+### BUG-17 – Timed precharge voltage-check limitations
+- **Owner policy update (2026-12-16):** Keeping precharge closed during normal HV operation and retaining both selectable strategies are intended (#127/BMS-DEC-006). Timed-precharge limitations still need review, not an automatic switch of strategy.
 - **Where:** `contactor_manager.cpp:240-248` (`TIMED_DELAY` is the default strategy).
 - **Effect:** with a DC-link short or a defective precharge resistor the positive contactor
   closes after 2 s onto the full voltage difference (TC-CON-12). VOLTAGE_MATCH detects it
@@ -393,7 +396,8 @@ TC-HMI-01 passes. The R0 lookup now gets the real SOC (its value is still unused
 - **Evidence:** SIL TC-SOC-13 (shunt restart at 15 % SOC: SOC change < 0.5 %, one rebase, anchor
   dropped or fresh).
 
-### BUG-28 – Watchdog disabled
+### BUG-28 – Watchdog disabled by owner policy; blocking risks remain
+- **Owner policy update (2026-12-16):** Disabled watchdog is confirmed policy (#127/BMS-REQ-024), because resetting drops coils under load. Do not enable it as a bug fix. Blocking-loop risks remain; no hardware fix or alternative monitor has been verified.
 - **Where:** `main.cpp:89-95,109` commented out. A hanging loop (e.g. BUG-14) is not detected
   and the coils stay in their last state.
 

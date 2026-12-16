@@ -74,8 +74,8 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 ## BMS-DEC-006 – Contactor control: BMS switches precharge and positive, negative is external (existing)
 - **Status:** accepted (existing) – reasoning to be confirmed (Q-03)
 - **Requirements:** BMS-REQ-007…-010
-- **Decision:** BMS drives precharge and positive coils (active HIGH) and reads all auxiliary contacts (active LOW); the negative contactor and the coil supply are only monitored. Precharge strategy selectable (timed 2 s / voltage match) and persisted; default timed.
-- **Consequences:** the BMS cannot isolate the pack completely on its own; with the negative contactor open at start-up the contactor manager faults (latched, BUG-18).
+- **Decision:** BMS drives precharge and positive coils (active HIGH) and reads all auxiliary contacts (active LOW); the negative contactor and the coil supply are only monitored. Zombie-Slave `condition_out` switches the negative contactor: closed in HV_CONNECTING, HV_DISCONNECTING, READY, CONDITIONING, DRIVE, CHARGE and LIMP_HOME; open in STANDBY, ERROR and SLEEP. Precharge strategy selectable (timed 2 s / voltage match) and persisted; default timed.
+- **Consequences:** the BMS cannot isolate the pack completely on its own. Negative open without HV demand is normal and must not latch a fault; current firmware violates this (#93/#102). The precharge relay remains closed throughout normal HV operation by owner choice. Physical BMS/IVT supply and wake wiring remain open (Q-03).
 
 ## BMS-DEC-007 – Move contactor telemetry out of the SDO identifier range
 - **Status:** accepted (owner reviewed and approved, 2026-12-16)
@@ -93,6 +93,14 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Consequences:** No new BMS control reaction from these bits; downstream software may treat any DTC as a fault (Zombie-Slave already does). Missing comparison inputs reset pending debounce but preserve a confirmed mismatch until agreement can actually be checked. Fresh zero volts is a valid raw U1 measurement, separate from HV-monitor precharge validity. U2 remains the DC-link/precharge measurement and is not expected to match before precharge.
 - **Timing:** Use a direct absolute comparison with tolerance and a configurable debounce timer. Nominal CMU staggering is much shorter than the configured debounce. A history buffer would add state and tuning complexity without resolving CAN backlog; it is unnecessary for this diagnostic. Continuous load changes can still cause disagreement; tuning requires vehicle review. Raising tolerance above an entire module voltage would hide the reported symptom.
 - **Limits:** This addresses voltage reporting/diagnostics, not why the vehicle loses CMUs. Wiring, CAN reader throughput and other channels' freshness (#117) remain open. No SIL/hardware verification for this change at the owner's request.
+
+## BMS-DEC-009 – Owner power-sequence and fault policies (#127)
+- **Status:** accepted owner policies; documentation transfer prepared for review, 2026-12-16.
+- **Source:** [owner answers in #127](https://github.com/Modellfan/TeensyVCU/issues/127#issuecomment-7776553882).
+- **Requirements:** BMS-REQ-006…-011, -016, -022, -024.
+- **Decision:** On VCU timeout only flag it; the contactors keep their state (changed during the `sil/soc-soh` merge 2026-12-16, see BMS-DEC-013; the #127 answer "go idle, open at low current" is superseded). Never add a timeout that hard-opens under load. Keep the existing default 2-A opening gate and 50-A discharge / 0-A charge limp-home. Choose fault recovery individually. Retain selectable precharge strategies and the permanently closed precharge relay during HV operation. Keep the watchdog off because reset drops the coils. The 12-V undervoltage interlock belongs to Zombie-Slave LVDU ([#58](https://github.com/Modellfan/Zombie-Slave/issues/58)), not this BMS.
+- **Consequences:** Earlier draft forced-opening/watchdog-reset proposals are superseded. These policies do not constitute a complete fault table or power sequence; current unconditional negative-open faults still need their own fixes (#93/#102). No firmware change is made by this documentation transfer.
+- **Open:** Physical BMS/IVT supply and wake/power-off path; exact idle behaviour; safe handling of unknown current; startup close prerequisites, fault-specific recovery, and reset/shutdown sequencing. The current shutdown bit stores data/sets state but does not itself establish that contactors are open.
 
 ## Test infrastructure
 
