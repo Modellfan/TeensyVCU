@@ -98,10 +98,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-009 – Contactor supervision
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must supervise the auxiliary contacts of the precharge and positive contactors, the negative contactor input and the coil supply input. It must detect: contactor closed at start-up, unexpected open/close, not closed within 1 s, not opened within 1 s (welded), coil supply missing, negative contactor open. Detected faults switch both coils off and are all reported (not only the last one). Feedback changes are debounced (100 ms, code).
-- **Acceptance:** each fault injected (welded, fails to close, aux contact stuck, supply lost, negative open) → manager FAULT with the matching DTC within 1.2 s, coils off; two simultaneous causes → both bits set.
-- **Implementation:** detection yes; DTC overwritten (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
-- **Evidence:** SIL TC-CON-05/-06/-07/-08 passed; TC-CON-15 fails.
+- **Requirement:** The BMS must supervise the auxiliary contacts of the precharge and positive contactors, the negative contactor input and the coil supply input. It must detect: contactor closed at start-up, unexpected open/close, not closed within 1 s, not opened within 1 s (welded), coil supply missing, negative contactor open. All detected faults are reported (not only the last one). Faults during closing, opening or while open switch both coils off. A fault detected while the contactors are closed keeps the coils on, is reported (contactor DTC, BMS FAULT) and the contactors open only on the VCU's open request; afterwards the manager stays in FAULT (owner decision 2026-12-16, BMS-DEC-010). Feedback changes are debounced (100 ms, code).
+- **Acceptance:** fails to close, welded (on opening), supply lost while open → manager FAULT with the matching DTC within 1.2 s, coils off; negative open or aux contact glitch while closed → DTC and BMS FAULT within 0.5 s, coils stay on, open request → coils off, manager FAULT; two simultaneous causes → both bits set.
+- **Implementation:** yes on `sil/soc-soh`; DTC overwritten outside CLOSED (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-CON-05/-06/-07/-08/-18 passed; TC-CON-15 fails (xfail BUG-16).
 
 ### BMS-REQ-010 – Source of contactor commands
 - **Type:** functional · **Priority:** must · **Status:** draft
@@ -113,10 +113,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-011 – Reception of the VCU command
 - **Type:** interface / safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must accept 0x437 only with DLC 8, valid CRC and a VehicleOperatingMode within the defined range (−1…9). If no valid frame arrives for 300 ms (code), the BMS must flag a VCU timeout **and** react as defined in Q-09 (e.g. open the contactors when the current is low).
-- **Acceptance:** wrong CRC → ignored; mode 200 → ignored; VCU silent → timeout flag ≤ 400 ms and the defined reaction.
-- **Implementation:** CRC and DLC yes; range check missing (BUG-20); no reaction to timeout (BUG-04).
-- **Evidence:** SIL TC-VCU-01, TC-VCU-02 passed; TC-VCU-03, TC-FLT-01 fail.
+- **Requirement:** The BMS must accept 0x437 only with DLC 8, valid CRC and a VehicleOperatingMode within the defined range (−1…9). If no valid frame arrives for 300 ms (code), the BMS must flag a VCU timeout; the contactors keep their state (owner decision 2026-12-16, BMS-DEC-010).
+- **Acceptance:** wrong CRC → ignored; mode 200 → ignored; VCU silent → timeout flag ≤ 400 ms, contactors stay closed.
+- **Implementation:** CRC and DLC yes; range check missing (BUG-20).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-VCU-01, TC-VCU-02, TC-FLT-01 passed; TC-VCU-03 fails (xfail BUG-20).
 
 ### BMS-REQ-012 – BMS status messages
 - **Type:** interface · **Priority:** must · **Status:** draft
@@ -129,15 +129,15 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-013 – Charge and discharge current limits
 - **Type:** functional / safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must compute the permitted charge and discharge current from the cell temperature (continuous-current tables in `current_limit_lookup.h`, coldest sensor), derate it by cell voltage (discharge 3.5→2.7 V, charge 4.0→4.15 V) and by the hottest sensor (100 % up to 45 °C, 0 A from 60 °C), report 0 A when the cell data are implausible, apply limp home in FAULT (discharge ≥ 50 A, charge 0 A) and 0 A in INIT/SHUTDOWN, limit the rise to 20 A/s, and send the result in 0x41C every 100 ms (BMS-DEC-009). An RMS limiter (`Operating Current Limiter.tex`) is a later extension.
-- **Acceptance:** 20 °C, mid SOC → sent limits = table × derating after the ramp; −20 °C → continuous charge ≤ 2.7 A; lowest cell 3.1 V → discharge derated to 50 %; hottest sensor 52.5 °C → limits halved, ≥ 60 °C → 0 A; rise ≤ 20 A/s, a lower limit (cell 2.6 V) within 0.3 s; all CMUs lost → FAULT with 50 A / 0 A; shutdown → 0 A within 0.3 s.
+- **Requirement:** The BMS must compute the permitted charge and discharge current from the cell temperature (continuous-current tables in `current_limit_lookup.h`, coldest sensor), derate it by cell voltage (discharge 3.5→2.7 V, charge 4.0→4.15 V) and by the hottest sensor (100 % up to 45 °C, 0 A from 60 °C), report 0 A when the cell data are implausible, set charge to 0 A in FAULT, INIT and SHUTDOWN and discharge to 0 A in INIT/SHUTDOWN, take a new value at once on a state change and otherwise limit the rise to 20 A/s, never send a discharge limit below 50 A (limp-home floor, in every state), and send the result in 0x41C every 100 ms (BMS-DEC-009). An RMS limiter (`Operating Current Limiter.tex`) is a later extension.
+- **Acceptance:** 20 °C, mid SOC → sent limits = table × derating 0.5 s after start-up; −20 °C → continuous charge ≤ 2.7 A; lowest cell 3.1 V → discharge derated to 50 % within 0.3 s, recovery ≤ 20 A/s; hottest sensor 52.5 °C → limits halved, ≥ 60 °C → charge 0 A, discharge 50 A; all CMUs lost → FAULT with 50 A / 0 A; shutdown → 50 A / 0 A within 0.3 s.
 - **Implementation:** yes on `sil/soc-soh` (BUG-01, BUG-02 fixed); RMS limiter and dynamic voltage limit not implemented.
 - **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-LIM-01…-09, TC-FLT-03 passed; U TC-LUT-01/-02 passed.
 
 ### BMS-REQ-014 – Cell voltage protection
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must react to cell voltages beyond the operating limits (4.15 V / 2.70 V, code) with a warning and a 0 A limit in the affected direction, and beyond the safety limits (4.25 V / 1.5 V… Q-07) with a fault and opening of the contactors. Thresholds are debounced (Q-07).
-- **Acceptance:** one cell at 4.30 V while charging → charge limit 0 A and fault, contactors open within the defined time; one cell at 2.5 V → discharge limit 0 A and warning.
+- **Requirement:** The BMS must react to cell voltages beyond the operating limits (4.15 V / 2.70 V, code) with a warning and a 0 A limit in the affected direction, and beyond the safety limits (4.25 V / 1.5 V… Q-07) with a fault (charge 0 A, discharge at the 50 A floor). The BMS does not open the contactors; the VCU must react to the fault (owner decision 2026-12-16, BMS-DEC-010). Thresholds are debounced (Q-07).
+- **Acceptance:** one cell at 4.30 V while charging → charge limit 0 A and fault, contactors stay closed; one cell at 2.5 V → discharge limit 50 A (floor) and warning.
 - **Implementation:** missing (BUG-03).
 - **Evidence:** SIL TC-PROT-01, TC-PROT-02 fail.
 
@@ -150,10 +150,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-016 – Fault reaction and safe state
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** For every fault the BMS must define and execute a reaction (Q-10): limits, contactor state (open immediately / when current is low / after timeout), and recovery (automatic, by VCU command, power cycle; Q-12). Loss of cell data or current measurement must never allow more current than without the fault.
-- **Acceptance:** all CMUs silent while closed and no current → contactors open within the defined time; fault table reviewed and each line covered by a SIL test.
-- **Implementation:** BMS FAULT only sets limp-home limits (50 A / 0 A) and keeps the contactors (BUG-05); all faults latched (BUG-18).
-- **Evidence:** SIL TC-FLT-03 (characterisation) passed; TC-FLT-02, TC-CON-10 fail.
+- **Requirement:** For every fault the BMS must report it (DTC, BMS FAULT) and set the limits (charge 0 A, discharge at least the 50 A limp-home floor, also without cell data). The BMS never opens the contactors on its own because of a fault: opening while driving destroys the motor; the contactors open only on the VCU's open request (owner decision 2026-12-16, BMS-DEC-010). Recovery (automatic, by VCU command, power cycle) per Q-12.
+- **Acceptance:** all CMUs silent while closed → BMS FAULT, 50 A / 0 A, contactors stay closed; fault table reviewed and each line covered by a SIL test.
+- **Implementation:** yes on `sil/soc-soh`; all faults latched (BUG-18).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-FLT-01/-02/-03, TC-CON-07/-18 passed; TC-CON-10 fails (xfail BUG-18).
 
 ### State of charge and health
 

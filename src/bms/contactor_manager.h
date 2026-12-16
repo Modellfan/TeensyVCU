@@ -47,6 +47,9 @@ public:
     void close();
     void open();
     State getState();
+    // A fault was detected while the contactors were closed; they stay closed until the VCU
+    // requests opening (BMS-DEC-010).
+    bool isFaultPending() const { return _faultWhileClosed; }
     DTC_COM getDTC();
     void update();
     Contactor::State getPositiveState() const;
@@ -68,6 +71,9 @@ private:
     const char *getTargetStateString();
     String getDTCString();
     void enterFaultState(DTC_COM dtc);
+    void reportFault_(DTC_COM dtc);
+    void setHoldOnFault_(bool hold);
+    bool _faultWhileClosed = false; // fault detected while CLOSED, coils kept on (BMS-DEC-010)
     bool handleClosingPositiveTimedDelay();
     bool handleClosingPositiveVoltageMatch();
 

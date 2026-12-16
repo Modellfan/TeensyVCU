@@ -80,6 +80,11 @@ Contactormanager::State Contactormanager::getState()
 
 void Contactormanager::update()
 {
+    // While the contactors are closed a fault must not switch the coils off (opening while
+    // driving destroys the motor, BMS-DEC-010): the fault is reported and the contactors open
+    // only on the VCU's open request.
+    setHoldOnFault_(_currentState == CLOSED);
+
     // Update state of each contactor
     _positiveContactor.update(); // In case of an fault eg timeout we want to keep the opening order
     _prechargeContactor.update();
@@ -89,22 +94,22 @@ void Contactormanager::update()
     // Determine state based on state of individual contactors
     if (_positiveContactor.getState() == Contactor::FAULT)
     {
-        enterFaultState(DTC_COM_POSITIVE_CONTACTOR_FAULT);
+        reportFault_(DTC_COM_POSITIVE_CONTACTOR_FAULT);
     }
 
     if (_prechargeContactor.getState() == Contactor::FAULT)
     {
-        enterFaultState(DTC_COM_PRECHARGE_CONTACTOR_FAULT);
+        reportFault_(DTC_COM_PRECHARGE_CONTACTOR_FAULT);
     }
 
     if (_negativeContactor_closed == false)
     {
-        enterFaultState(DTC_COM_NEGATIVE_CONTACTOR_FAULT);
+        reportFault_(DTC_COM_NEGATIVE_CONTACTOR_FAULT);
     }
 
     if (_contactorVoltage_available == false)
     {
-        enterFaultState(DTC_COM_NO_CONTACTOR_POWER_SUPPLY);
+        reportFault_(DTC_COM_NO_CONTACTOR_POWER_SUPPLY);
     }
 
     switch (_currentState)
@@ -184,8 +189,16 @@ void Contactormanager::update()
         {
             if (canOpenPositiveContactor())
             {
-                _positiveContactor.open();
-                _currentState = OPENING_POSITIVE;
+                if (_faultWhileClosed)
+                {
+                    // Open request after a fault while closed: coils off, stay in FAULT.
+                    enterFaultState(_dtc);
+                }
+                else
+                {
+                    _positiveContactor.open();
+                    _currentState = OPENING_POSITIVE;
+                }
             }
         }
         break;
@@ -228,8 +241,26 @@ void Contactormanager::update()
     }
 }
 
+void Contactormanager::reportFault_(DTC_COM dtc)
+{
+    if (_currentState == CLOSED)
+    {
+        _dtc = static_cast<DTC_COM>(_dtc | dtc);
+        _faultWhileClosed = true;
+        return;
+    }
+    enterFaultState(dtc);
+}
+
+void Contactormanager::setHoldOnFault_(bool hold)
+{
+    _positiveContactor.setHoldOnFault(hold);
+    _prechargeContactor.setHoldOnFault(hold);
+}
+
 void Contactormanager::enterFaultState(DTC_COM dtc)
 {
+    setHoldOnFault_(false);
     _positiveContactor.open();
     _prechargeContactor.open();
     _dtc = dtc;

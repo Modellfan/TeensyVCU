@@ -33,8 +33,8 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed on `sil/soc-soh`** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
 | BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
-| BUG-04 | critical | VCU communication loss has no reaction | SIL TC-FLT-01 | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
-| BUG-05 | critical | BMS FAULT does not open the contactors (limp-home 50 A without cell data is now an owner decision, BMS-DEC-009) | SIL TC-FLT-02; TC-FLT-03 | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
+| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-010); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
+| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-009/-010) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed on `sil/soc-soh`** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
@@ -158,9 +158,12 @@ which is never written (BUG-22).
 - **Effect:** the last contactor command stays active. If the VCU crashes while HV is on, the
   contactors remain closed indefinitely; the BMS keeps balancing based on a stale vehicle state.
 - **Evidence:** SIL TC-FLT-01 (VCU silent 4 s → contactors still CLOSED).
-- **Open question:** required reaction (open when current < limit? after which time?).
+- **Owner decision 2026-12-16 (BMS-DEC-010):** the contactors keep their state on VCU loss; the
+  BMS only flags the timeout. TC-FLT-01 now checks that. Remaining finding: balancing keeps using
+  the last vehicle state.
 
 ### BUG-05 – BMS FAULT does not open the contactors
+**Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-010, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
 - **Where:** `battery_manager.cpp:186-199` "Stay in fault until power cycle; keep contactors as-is";
   limp-home values `:177-178`.
 - **Effect:** with all CMUs lost (no cell data at all) the contactors stay closed and the BMS

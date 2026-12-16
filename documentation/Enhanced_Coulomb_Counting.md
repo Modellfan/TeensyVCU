@@ -126,3 +126,26 @@ function Task1000ms():
         have_low_anchor = false     # next update needs a new low anchor (once per cycle)
 
 ```
+
+## State of the art (web research, 2026-12-16)
+
+Short literature check of the algorithm above (re-review of BMS-DEC-007/-008). Sources are
+papers, patents and open-source BMS documentation; no OEM production data was found.
+
+| Topic | Literature | This BMS | Assessment |
+|---|---|---|---|
+| SOC method | Coulomb counting with OCV correction after rest is the common industrial baseline; foxBMS offers coulomb counting, Libre Solar uses coulomb counting with table calibration. Model-based filters (EKF) are the more advanced option and also correct under load, but need a cell model with parameters over temperature and ageing. | Coulomb counting + OCV correction (offset `b`) | Matches the baseline; below EKF level. |
+| Rest time for a valid OCV | No common value; NMC needs about 1–3 h for a near-equilibrium OCV; a dV/dt criterion is recommended instead of a fixed time. Hysteresis shifts the OCV with charge/discharge history. | 60 s with \|I\| < 10 A (BMS-DEC-007); damped by the 5 % gate and γ = 0.05 | Pragmatic compromise; residual relaxation error. Low-current AC charging (< 10 A) counts as rest (owner decision: kept). |
+| Capacity / SOH | Two rest points plus the charge counted between them is a published method (patent US 10371753); the time between the two points should be limited to limit current-offset drift. | Low anchor ≤ 20 %, high anchor ≥ 80 %, once per cycle, α = 0.25 (BMS-DEC-008) | Matches; anchor age not limited yet (Q-35). |
+| OCV table | The OCV–SOC relation changes with temperature and ageing; a fixed table becomes less accurate over life. | Fixed table, temperature-dependent (BUG-02 fixed) | Ageing not modelled. |
+
+Sources:
+- foxBMS state estimation: https://iisb-foxbms.iisb.fraunhofer.de/foxbms/docs/latest/software/modules/application/algorithm/state-estimation/state-estimation.html
+- Libre Solar BMS firmware: https://libresolar.github.io/software/bms.html
+- Review of SOC estimation for EVs (Electronics 2022): https://doi.org/10.3390/electronics11111795
+- TU Delft thesis, SOC correction strategies: https://repository.tudelft.nl/file/File_8d128c2b-8045-44fd-9f4b-19b8ca61a41d
+- OCV detection and rest time (Batteries 2026): https://www.mdpi.com/2313-0105/12/1/32
+- OCV hysteresis, Stanford: https://pangea.stanford.edu/ERE/pdf/OnoriPDF/Journals/103.pdf
+- Relax, estimate, and track (arXiv 2408.01127): https://arxiv.org/html/2408.01127v2
+- Patent US 10371753, online capacity/SOH from rest points: https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10371753
+- Patent US 10670662, calibration of coulomb counting: https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10670662

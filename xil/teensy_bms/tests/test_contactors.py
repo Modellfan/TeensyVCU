@@ -105,14 +105,34 @@ def test_tc_con_06_positive_fails_to_close(bench):
     assert bench.io["pos_coil"] == 0 and bench.io["pre_coil"] == 0
 
 
-def test_tc_con_07_negative_opens_in_operation(bench):
-    """TC-CON-07: negative contactor feedback lost while closed -> manager FAULT, positive opened."""
+def test_tc_con_07_fault_while_closed_keeps_coils_until_open_request(bench):
+    """TC-CON-07 (BMS-REQ-009/-016, BMS-DEC-010): negative contactor feedback lost while closed ->
+    fault reported (DTC, BMS FAULT), coils stay on; the VCU's open request then opens and the
+    manager stays in FAULT."""
     boot(bench)
     close_hv(bench)
     bench.set("hv.neg_fb_stuck", "open")
-    bench.run_for(0.2)
+    bench.run_for(0.5)
+    assert g(bench, "dut.contactor.state") == CM_CLOSED
+    assert int(g(bench, "dut.contactor.dtc")) & 0x02
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert bench.io["pos_coil"] == 1
+    bench.set("vcu.close_contactors", False)
+    bench.run_for(0.5)
     assert g(bench, "dut.contactor.state") == CM_FAULT
-    assert bench.io["pos_coil"] == 0
+    assert bench.io["pos_coil"] == 0 and bench.io["pre_coil"] == 0
+
+
+def test_tc_con_18_positive_aux_contact_glitch_while_closed(bench):
+    """TC-CON-18 (BMS-DEC-010): the positive aux contact reports 'open' while closed (unexpected open)
+    -> contactor fault reported, coil stays on."""
+    boot(bench)
+    close_hv(bench)
+    bench.set("hv.pos_fb_stuck", "open")
+    bench.run_for(0.5)
+    assert int(g(bench, "dut.contactor.positive_dtc")) != 0
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert bench.io["pos_coil"] == 1
 
 
 def test_tc_con_08_supply_loss(bench):

@@ -42,6 +42,9 @@ public:
     String getDTCString() const;
     void update();
     void setFeedbackDisabled(bool disabled);
+    // While set, a detected fault keeps the coil as it is (no switch-off while driving,
+    // BMS-DEC-010). Clearing it switches the coil off if the contactor is in FAULT.
+    void setHoldOnFault(bool hold);
     bool isFeedbackDisabled() const { return _feedbackDisabled; }
 
 private:
@@ -54,6 +57,8 @@ private:
     DTC_CON _dtc;
     bool _allowExternalControl;
     bool _feedbackDisabled;
+    bool _holdOnFault = false;
+    void faultOutputOff_();
 };
 
 #endif

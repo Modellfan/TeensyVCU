@@ -1,7 +1,8 @@
 """Current limit chain (BMS-REQ-013, BMS-DEC-009) and shunt counter restart (BMS-REQ-017).
 
 Minimal chain: table (coldest sensor) x voltage derating x high-temperature derating (hottest
-sensor) -> invalid cell data 0 A -> limp home in FAULT -> rate limiter (down at once, up 20 A/s).
+sensor) -> invalid cell data 0 A -> state selection -> rate limiter (only while the state stays
+the same: down at once, up 20 A/s) -> discharge >= 50 A in every state.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from .conftest import BMS_FAULT, BMS_SHUTDOWN, boot, g
 RAMP_A_PER_S = 20.0
 
 
-def settle(bench, seconds: float = 15.0) -> None:
-    """Let the rate limiter reach the selected value (max table value 223 A / 20 A/s ~ 11 s)."""
+FLOOR = 50.0
+
+
+def settle(bench, seconds: float = 1.0) -> None:
     bench.run_for(seconds)
 
 
@@ -33,27 +36,35 @@ def test_tc_lim_05_final_limit_equals_chain(bench):
     assert rx["max_charge"] == pytest.approx(chg, abs=0.5)
 
 
-def test_tc_lim_06_ramp_up_limited_ramp_down_immediate(bench):
-    """TC-LIM-06: the limit rises by at most 20 A/s; a lower limit (cell at 2.6 V) is sent within 0.3 s."""
+def test_tc_lim_06_no_ramp_at_start_ramp_in_operation(bench):
+    """TC-LIM-06: right after start-up the full limit is sent (no ramp on a state change); in operation a
+    lower limit (cell at 3.1 V -> 50 % derating) is sent within 0.3 s and the recovery rises by at most 20 A/s."""
     boot(bench)
-    prev = g(bench, "dut.bms.max_discharge_current")
-    for _ in range(12):
+    bench.run_for(0.3)
+    full = g(bench, "dut.bms.limit_selected_discharge")
+    assert full > 100
+    assert g(bench, "dut.bms.max_discharge_current") == pytest.approx(full, abs=0.5)
+    cell = bench.nodes["pack"].cells[0][0]
+    bench.set("pack.fault_cell_v_offset", 3.1 - cell.v)
+    bench.run_for(0.3)
+    low = g(bench, "dut.bms.max_discharge_current")
+    assert low == pytest.approx(g(bench, "dut.bms.limit_selected_discharge"), abs=0.5)
+    assert low < 0.6 * full
+    bench.set("pack.fault_cell_v_offset", 0.0)
+    prev = low
+    for _ in range(6):
         bench.run_for(1.0)
         now = g(bench, "dut.bms.max_discharge_current")
         assert now - prev <= RAMP_A_PER_S * 1.0 + 0.5
         prev = now
-    assert prev > 50
-    cell = bench.nodes["pack"].cells[0][0]
-    bench.set("pack.fault_cell_v_offset", 2.6 - cell.v)
-    bench.run_for(0.3)
-    assert g(bench, "dut.bms.max_discharge_current") == 0.0
+    assert prev > low + 60
 
 
 def test_tc_lim_07_high_temperature_derating(bench):
-    """TC-LIM-07: hottest sensor 52.5 degC -> limits halved; >= 60 degC -> 0 A in both directions."""
+    """TC-LIM-07: hottest sensor 52.5 degC -> limits halved; >= 60 degC -> charge 0 A, discharge at the 50 A floor."""
     boot(bench)
     bench.nodes["pack"].set_temp(52.5)
-    settle(bench)
+    settle(bench, 15.0)  # the pack cools slowly, the rising limit follows with 20 A/s
     t_max = g(bench, "dut.pack.temp_max")
     exp = (60.0 - t_max) / 15.0
     assert g(bench, "dut.bms.high_temp_derate") == pytest.approx(exp, abs=0.02)
@@ -61,7 +72,8 @@ def test_tc_lim_07_high_temperature_derating(bench):
         g(bench, "dut.bms.limit_rms_derated_discharge") * g(bench, "dut.bms.high_temp_derate"), abs=1.0)
     bench.nodes["pack"].temp[3] = 62.0
     bench.run_for(1.0)
-    assert g(bench, "dut.bms.max_discharge_current") == 0.0
+    assert g(bench, "dut.bms.limit_selected_discharge") == 0.0
+    assert g(bench, "dut.bms.max_discharge_current") == FLOOR
     assert g(bench, "dut.bms.max_charge_current") == 0.0
 
 
@@ -79,13 +91,13 @@ def test_tc_lim_08_invalid_cell_data_and_limp_home(bench):
 
 
 def test_tc_lim_09_shutdown_sets_zero(bench):
-    """TC-LIM-09: VCU shutdown request -> SHUTDOWN -> both limits 0 A within 0.3 s."""
+    """TC-LIM-09: VCU shutdown request -> SHUTDOWN -> charge 0 A, discharge at the 50 A floor within 0.3 s."""
     boot(bench)
     settle(bench)
     bench.set("vcu.shutdown", True)
     bench.run_for(0.3)
     assert g(bench, "dut.bms.state") == BMS_SHUTDOWN
-    assert g(bench, "dut.bms.max_discharge_current") == 0.0
+    assert g(bench, "dut.bms.max_discharge_current") == FLOOR
     assert g(bench, "dut.bms.max_charge_current") == 0.0
 
 

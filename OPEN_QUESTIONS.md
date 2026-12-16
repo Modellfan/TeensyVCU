@@ -66,11 +66,11 @@ Datasheet values (Samsung SDI 94 Ah): please confirm the safety limits (settings
 temperature: derate from 45 °C, 0 A at 60 °C, fault at 65 °C? Use hottest sensor for high-T
 limits (proposal in BMS-REQ-013)?
 
-**Q-09 Reaction to VCU timeout.** Proposal: after 300 ms timeout → limits 0 A; if current
+**Q-09 Reaction to VCU timeout.** *Decided 2026-12-16 → BMS-DEC-010: flag only, contactors keep their state.* Proposal: after 300 ms timeout → limits 0 A; if current
 < 2 A open contactors after 1 s; while current flows keep closed max. 5 s, then open anyway.
 Acceptable while driving at speed?
 
-**Q-10 Fault reaction table.** Which faults open the contactors and how? Proposal:
+**Q-10 Fault reaction table.** *Contactor part decided 2026-12-16 → BMS-DEC-010: the BMS never opens on a fault, only the VCU opens.* Which faults open the contactors and how? Proposal:
 CMU lost / implausible → open when current < 2 A or after 5 s; shunt fault → open after 2 s
 (current unknown); contactor fault → coils already off; HV monitor fault → no close allowed.
 *Limp home decided 2026-12-16 → BMS-DEC-009: as in `BMS Calculation.md`, ≥ 50 A discharge in FAULT also without cell data, 0 A charge.* Is limp home (50 A without cell data) wanted at all? Close requests only in BMS OPERATING?
@@ -88,7 +88,7 @@ in 0x437) or power cycle only? Should CRC errors become a fault above a rate
 relay after the positive closed? Real values: precharge resistor (Ω, W), DC-link capacitance,
 inverter/DC-DC enable during precharge (model assumes none)?
 
-**Q-14 Shunt fault while HV is on.** What should happen with the frozen current value (BUG-06)?
+**Q-14 Shunt fault while HV is on.** *Decided 2026-12-16 → BMS-DEC-010: no opening by the BMS; limits per BMS-DEC-009.* What should happen with the frozen current value (BUG-06)?
 Proposal: treat current as invalid → limits 0 A, open after 2 s.
 
 ## Block 5 – Estimation and display (10 min)
@@ -159,7 +159,7 @@ or cycle counter over serial) to calibrate the CET factor of the Task timing vie
 the low and the high anchor shunt offset and balancing current (not seen by the shunt) add up;
 a published method limits the time between the two rest points. Drop the anchor after e.g. 7 days?
 
-**Q-36 Limp-home floor outside FAULT.** `BMS Calculation.md` draws the 50 A limp-home floor without
+**Q-36 Limp-home floor outside FAULT.** *Decided 2026-12-16 → BMS-DEC-009: hard floor in every state.* `BMS Calculation.md` draws the 50 A limp-home floor without
 a state condition. BMS-DEC-009 applies it only in FAULT, because in OPERATING it would override
 the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 

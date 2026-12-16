@@ -3,7 +3,7 @@
 Solid blocks are implemented (branch `sil/soc-soh`, 2026-12-16); dashed grey blocks are planned and
 not in the code yet. The current limit chain runs every 100 ms (`BMS::update_current_limits()`),
 the SOC and the R0 lookup every 1 s. Decisions: BMS-DEC-008 (SOC/SOH), BMS-DEC-009 (current limits);
-open: Q-36 (limp-home floor outside FAULT), RMS limiter (`Operating Current Limiter.tex`).
+BMS-DEC-010 (a fault never opens the contactors); open: RMS limiter (`Operating Current Limiter.tex`).
 
 :::mermaid
 flowchart TD
@@ -42,11 +42,14 @@ flowchart TD
   %% State selection / limp home (implemented)
   ST{"BMS state<br>fn: select_limp_home()"}
   OP["OPERATING:<br>chain value"]
-  LHSel["FAULT:<br>discharge = max(chain, limp home 50 A)<br>charge = 0 A"]
+  LHSel["FAULT:<br>discharge = chain, charge = 0 A"]
   Z0["INIT / SHUTDOWN:<br>0 A"]
 
   %% Rate limiter (implemented)
-  RL["Rate limiter<br>down at once, up ≤ 20 A/s<br>fn: rate_limit_current()"]
+  RL["Rate limiter<br>state change: new value at once<br>same state: down at once, up ≤ 20 A/s<br>fn: rate_limit_current()"]
+
+  %% Limp-home floor (implemented)
+  LH["Limp-home floor, every state<br>discharge = max(value, 50 A)<br>charge unchanged"]
 
   %% Watchdog (planned)
   D3["Current limit watchdog<br>fn: monitor_current_limit()"]
@@ -87,7 +90,8 @@ flowchart TD
   OP --> RL
   LHSel --> RL
   Z0 --> RL
-  RL -- "max_*_current" --> H1
+  RL -- "current_limit_final, max_charge_current" --> LH
+  LH -- "max_*_current" --> H1
   RL -. "current_limit_final" .-> D3
   A1 -. "pack_current" .-> D3
   D3 -. "current_limit_hit" .-> H1
@@ -95,5 +99,5 @@ flowchart TD
   classDef planned fill:#f2f2f2,stroke:#999,stroke-dasharray: 5 5,color:#666
   classDef done fill:#e8f4ea,stroke:#2e7d32,color:#1b1b1b
   class C1,C2,E1,F1,G1,F2,D3 planned
-  class A3,B1,B2,D1,D2,LH2,ST,OP,LHSel,Z0,RL,H1 done
+  class A3,B1,B2,D1,D2,LH2,ST,OP,LHSel,Z0,RL,LH,H1 done
 :::

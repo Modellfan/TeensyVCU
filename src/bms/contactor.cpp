@@ -134,7 +134,7 @@ void Contactor::update()
             else
             {
                 _currentState = FAULT;
-                digitalWrite(_outputPin, LOW);
+                faultOutputOff_();
                 _dtc = DTC_CON_UNEXPECTED_CLOSED;
             }
         }
@@ -150,7 +150,7 @@ void Contactor::update()
             else
             {
                 _currentState = FAULT;
-                digitalWrite(_outputPin, LOW);
+                faultOutputOff_();
                 _dtc = DTC_CON_UNEXPECTED_OPEN;
             }
         }
@@ -159,7 +159,7 @@ void Contactor::update()
         if ((millis() - _lastStateChange) > _timeout_ms)
         {
             _currentState = FAULT;
-            digitalWrite(_outputPin, LOW);
+            faultOutputOff_();
             _dtc = DTC_CON_OPEN_TIMEOUT;
         }
         else
@@ -178,7 +178,7 @@ void Contactor::update()
         if ((millis() - _lastStateChange) > _timeout_ms)
         {
             _currentState = FAULT;
-            digitalWrite(_outputPin, LOW);
+            faultOutputOff_();
             _dtc = DTC_CON_CLOSE_TIMEOUT;
         }
         else
@@ -194,13 +194,30 @@ void Contactor::update()
         }
         break;
     case FAULT:
-        digitalWrite(_outputPin, LOW);
+        faultOutputOff_();
         break;
     }
 
 }
 
 Contactor::DTC_CON Contactor::getDTC() const { return _dtc; }
+
+void Contactor::faultOutputOff_()
+{
+    if (!_holdOnFault)
+    {
+        digitalWrite(_outputPin, LOW);
+    }
+}
+
+void Contactor::setHoldOnFault(bool hold)
+{
+    _holdOnFault = hold;
+    if (!hold && _currentState == FAULT)
+    {
+        digitalWrite(_outputPin, LOW);
+    }
+}
 
 void Contactor::setFeedbackDisabled(bool disabled)
 {

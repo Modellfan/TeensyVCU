@@ -38,6 +38,8 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     current_limit_selected_discharge = 0.0f;
     current_limit_selected_charge = 0.0f;
     current_limit_last_ms = 0U;
+    current_limit_final = 0.0f;
+    current_limit_last_state = INIT;
     ready_to_shutdown = false;
     vehicle_state = STATE_SLEEP;
     last_vehicle_state = STATE_SLEEP;
@@ -180,16 +182,21 @@ void BMS::update_state_machine()
     }
     last_shunt_state = shunt_state;
 
-    // Transition to fault state whenever a critical component reports a fault
+    // A contactor fault while closed keeps the contactors closed (BMS-DEC-010) but is a fault.
+    const bool contactor_fault =
+        (contactor_state == Contactormanager::FAULT) || contactorManager.isFaultPending();
+
+    // Transition to fault state whenever a critical component reports a fault.
+    // A BMS FAULT never opens the contactors (BMS-REQ-016, BMS-DEC-010).
     if (pack_state == BatteryPack::FAULT ||
-        contactor_state == Contactormanager::FAULT ||
+        contactor_fault ||
         shunt_state == ShuntState::FAULT)
     {
         if (pack_state == BatteryPack::FAULT)
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_PACK_FAULT);
         }
-        if (contactor_state == Contactormanager::FAULT)
+        if (contactor_fault)
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_CONTACTOR_FAULT);
         }
@@ -440,7 +447,8 @@ void BMS::calculate_dynamic_voltage_limit() {}
 
 // Current limit chain, minimal version (BMS-REQ-013, BMS-DEC-009):
 // table (coldest sensor) x voltage derating x high-temperature derating (hottest sensor)
-// -> invalid cell data: 0 A -> state selection with limp home in FAULT -> rate limiter.
+// -> invalid cell data: 0 A -> state selection -> rate limiter (only while the state stays
+// the same) -> discharge never below the limp-home current, in every state (owner decision).
 // RMS/EMA limiter, dynamic voltage limit and other consumers are not implemented yet.
 void BMS::update_current_limits()
 {
@@ -501,10 +509,7 @@ void BMS::select_limp_home()
     case OPERATING:
         break;
     case FAULT:
-        // Owner decision (Q-10, BMS-DEC-009): in FAULT the discharge limit never falls below the
-        // limp-home current, also without valid cell data. No charging in FAULT.
-        current_limit_selected_discharge =
-            std::max(current_limit_selected_discharge, BMS_LIMP_HOME_DISCHARGE_CURRENT);
+        // No charging in FAULT; the discharge floor is applied in rate_limit_current().
         current_limit_selected_charge = BMS_LIMP_HOME_CHARGE_CURRENT;
         break;
     default: // INIT, SHUTDOWN
@@ -522,10 +527,23 @@ void BMS::rate_limit_current()
     current_limit_last_ms = now;
     const float step = BMS_CURRENT_LIMIT_RAMP_UP_A_PER_S * dt_s;
 
-    // Lower limits take effect at once, higher limits ramp up.
-    max_discharge_current = std::min(current_limit_selected_discharge, max_discharge_current + step);
-    max_charge_current = std::min(current_limit_selected_charge, max_charge_current + step);
-    current_limit_final = max_discharge_current;
+    if (state != current_limit_last_state)
+    {
+        // State change (e.g. start-up into OPERATING): take the new value at once.
+        current_limit_final = current_limit_selected_discharge;
+        max_charge_current = current_limit_selected_charge;
+        current_limit_last_state = state;
+    }
+    else
+    {
+        // In operation lower limits take effect at once, higher limits ramp up.
+        current_limit_final = std::min(current_limit_selected_discharge, current_limit_final + step);
+        max_charge_current = std::min(current_limit_selected_charge, max_charge_current + step);
+    }
+
+    // Owner decision (BMS-DEC-009): the discharge limit sent to the VCU is never below the
+    // limp-home current, in every state and whatever the other limits say.
+    max_discharge_current = std::max(current_limit_final, BMS_LIMP_HOME_DISCHARGE_CURRENT);
 }
 
 void BMS::update_balancing()

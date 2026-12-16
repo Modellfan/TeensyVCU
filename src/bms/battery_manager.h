@@ -164,6 +164,7 @@ private:
     float current_limit_selected_discharge;   // after validity and limp-home selection
     float current_limit_selected_charge;
     uint32_t current_limit_last_ms;           // rate limiter time base
+    STATE_BMS current_limit_last_state;       // a state change skips the ramp
 
     // Balancing finished flag
     bool balancing_finished;
