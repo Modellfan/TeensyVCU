@@ -8,7 +8,7 @@
 
 // Enhanced Coulomb Counting constants
 #define CC_REST_THRESHOLD_A 10.0f
-#define CC_REST_TIME_MIN_S 15.0f
+#define CC_REST_TIME_MIN_S 60.0f // BMS-DEC-007: OCV valid after 60 s with |I| < CC_REST_THRESHOLD_A
 #define CC_CAP_RATED_AS (94.0f * 3600.0f)
 #define BMS_INITIAL_CAPACITY_AS (BMS_INITIAL_CAPACITY_AH * 3600.0f)
 
@@ -75,4 +75,5 @@ private:
     uint32_t last_update_ms_ = 0U;
     CoulombCountingState state_ = CoulombCountingState::INIT;
     bool persistent_loaded_ = false;
+    bool mid_correction_active_ = false; // b correction outside the low region running
 };

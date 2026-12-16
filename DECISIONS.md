@@ -34,7 +34,21 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing)
 - **Requirements:** BMS-REQ-017, -018, -019
 - **Decision:** model q = b + C·SOC, OCV anchors below 20 % and above 80 % SOC, values stored rebased to the shunt counter in a 16-slot EEPROM ring with record CRC and version 13.
-- **Consequences:** no SOC without stored data (BUG-07); constants deviate from the documented pseudocode (BUG-23).
+- **Consequences:** no SOC without stored data (BUG-07, fixed by BMS-DEC-008); constants deviated from the documented pseudocode (document aligned 2026-12-16).
+
+## BMS-DEC-007 – OCV rest criterion: |I| < 10 A for 60 s in every vehicle state
+- **Status:** accepted (owner, 2026-12-16; resolves Q-34)
+- **Requirements:** BMS-REQ-017, -018
+- **Decision:** the OCV counts as valid after 60 s with |I| < 10 A (was 15 s). The current threshold stays 10 A. The rest timer runs in every vehicle state in which the BMS is powered; there is no OCV from the time the vehicle is off.
+- **Alternatives:** 15 s (OCV still relaxing: anchor 1–4 % off in the model); 120–300 s or < 2 A (more accurate, but rarely reached with the vehicle switched on, so the SOC would hardly ever be corrected); only STANDBY/CHARGE (fewer chances).
+- **Consequences:** fewer, better OCV samples; residual relaxation error remains (cell relaxation not measured, pack model R1/τ assumed). Revisit with a measured relaxation log.
+
+## BMS-DEC-008 – SOC/SOH learning driven by the measured OCV
+- **Status:** accepted (owner, 2026-12-16; resolves Q-17)
+- **Requirements:** BMS-REQ-017, -018
+- **Decision:** the low/high regions and the low anchor use the OCV SOC (`soc_ocv`), not the counted SOC. Outside the low region the offset `b` is corrected only when OCV and count differ by more than 5 % (until < 0.5 %). The capacity is updated once per cycle (anchor cleared after the update) with weight α = 0.25. Constants stay as in the code (`b_frac` 1.5, step 1 % of C per second); the ECC document follows the code.
+- **Alternatives:** gating on `soc_cc` as in the original pseudocode (a wrong estimate never corrects itself, BUG-07/-38); update every second (one bad OCV sample overwrites C, BUG-24); α = 0.1 (robust but ~20 cycles to follow a change); correcting `b` at any deviation (SOC jitter in the flat middle of the OCV curve).
+- **Consequences:** fresh start and drifted SOC are corrected after a rest; SOC can jump by up to a few % when a correction runs (rate ≤ 1 % of C per second). The quality of every correction now depends fully on the OCV table (BUG-02 must be fixed before this is useful on the car) and on the rest criterion (BMS-DEC-007).
 
 ## BMS-DEC-006 – Contactor control: BMS switches precharge and positive, negative is external (existing)
 - **Status:** accepted (existing) – reasoning to be confirmed (Q-03)

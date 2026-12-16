@@ -17,11 +17,11 @@ def set_soc_via_console(bench, soc: float) -> None:
     bench.run_for(1.5)
 
 
-@xfail_bug("BUG-07", "after a fresh start SOC is 0 and the OCV correction stops at 20 %")
 def test_tc_soc_01_initial_soc_from_ocv(bench):
-    """TC-SOC-01: without stored data the SOC is initialised from OCV after rest (true SOC 60 % -> 55..65 %)."""
+    """TC-SOC-01: without stored data the SOC is initialised from OCV after rest: true SOC 60 % ->
+    55..65 % within 3 min (60 s rest criterion BMS-DEC-007, then b converges at <= 1 % of C per second)."""
     boot(bench)
-    bench.run_for(60.0)
+    bench.run_for(180.0)
     assert 0.55 <= g(bench, "dut.cc.soc_cc") <= 0.65
 
 

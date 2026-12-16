@@ -28,7 +28,12 @@ constexpr float soc_low_reset = soc_low_set + soc_hyst;
 constexpr float soc_high_reset = soc_high_set - soc_hyst;
 
 constexpr float gamma_b = 0.05f;
-constexpr float alpha_C = 0.10f;
+constexpr float alpha_C = 0.25f; // weight of one cycle (capacity updated once per cycle, Q-17)
+
+// Outside the low region the offset b is corrected only when the OCV SOC and the counted SOC
+// disagree by more than soc_mid_tol (start) and until they agree within soc_mid_done (Q-17).
+constexpr float soc_mid_tol = 0.05f;
+constexpr float soc_mid_done = 0.005f;
 
 constexpr float C_rated_as = CC_CAP_RATED_AS;
 constexpr float C_min = 0.50f * C_rated_as;
@@ -71,6 +76,7 @@ void CoulombCounting::initialise(float b_as,
     soc_cc_ = 0.0f;
     q_as_ = param::as;
     ocv_rest_timer_ = 0.0f;
+    mid_correction_active_ = false;
 
     if (C_as_ > 0.0f)
     {
@@ -220,10 +226,32 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
         was_above_high_set_ = true;
     }
 
+    // The regions are decided by the measured OCV SOC, not by the counted SOC, so a wrong
+    // estimate cannot keep itself out of the correction (BUG-07, BUG-38, Q-17).
+    const bool low_region = ocv_valid_ && (soc_ocv_ <= soc_low_set);
+    const bool high_region = ocv_valid_ && (soc_ocv_ >= soc_high_set);
+
     // ============================================================
-    // 1) LOW REGION: anchor + b update (with clamping)
+    // 1) OFFSET b: always in the low region, elsewhere only on a clear deviation
     // ============================================================
-    if (ocv_valid_ && (soc_cc_ <= soc_low_set))
+    if (!ocv_valid_)
+    {
+        mid_correction_active_ = false;
+    }
+    else if (!low_region)
+    {
+        const float dev = std::fabs(soc_ocv_ - soc_cc_);
+        if (dev > soc_mid_tol)
+        {
+            mid_correction_active_ = true;
+        }
+        else if (dev < soc_mid_done)
+        {
+            mid_correction_active_ = false;
+        }
+    }
+
+    if (low_region || mid_correction_active_)
     {
         // Residual: e = q - (b + C*SOC)
         const float e = q_as_ - (b_as_ + C_as_ * soc_ocv_);
@@ -243,15 +271,24 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
         const float b_max = b_frac * C_as_;
         b_as_ = clamp(b_as_, b_min, b_max);
 
+        if (C_as_ > 0.0f)
+        {
+            soc_cc_ = std::clamp((q_as_ - b_as_) / C_as_, 0.0f, 1.0f);
+        }
+    }
+
+    if (low_region)
+    {
+        // Low anchor: measured SOC at this charge counter value.
         have_low_anchor_ = true;
         q_low_as_ = q_as_;
-        soc_low_anchor_ = soc_cc_;
+        soc_low_anchor_ = soc_ocv_;
     }
 
     // ============================================================
-    // 2) HIGH REGION: capacity update (with clamping) + SOH update
+    // 2) HIGH REGION: capacity update once per cycle (with clamping) + SOH update
     // ============================================================
-    if (ocv_valid_ && have_low_anchor_ && (soc_cc_ >= soc_high_set))
+    if (high_region && have_low_anchor_ && (soc_ocv_ > soc_low_anchor_))
     {
         // Two-point slope
         float C_new = (q_as_ - q_low_as_) / (soc_ocv_ - soc_low_anchor_);
@@ -275,6 +312,9 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
             soh_ = 0.0f;
         }
         soh_ = clamp(soh_, 0.0f, 1.5f);
+
+        // One update per cycle: the next one needs a new low anchor (BUG-24).
+        have_low_anchor_ = false;
     }
 
     publish_params_();

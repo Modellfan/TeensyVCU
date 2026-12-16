@@ -1,6 +1,15 @@
 # Enhanced Coulomb Counting (ECC) - Pseudocode
 
-This document captures the ECC approach exactly as provided.
+Algorithm as implemented in `src/bms/coulomb_counting.cpp`.
+
+**Changes 2026-12-16 (Q-17 decided, BMS-DEC-008):** regions are decided by the measured OCV SOC
+instead of the counted SOC (BUG-07, BUG-38); the low anchor stores `soc_ocv`; the offset `b` is
+also corrected outside the low region when OCV and count disagree by more than 5 %; the capacity
+is updated once per cycle with `alpha_C = 0.25` (BUG-24); `b_frac = 1.5` and
+`b_step_max_frac = 0.01` (the earlier values 0.10 / 0.001 do not fit the rebase scheme: after a
+store `b = -C * SOC`, so |b| <= 0.1 C would cap the SOC at 10 %). OCV valid after 60 s with
+|I| < 10 A (BMS-DEC-007). The first version of this pseudocode (state decisions and low anchor
+on `soc_cc`, EMA every second) is in git history.
 
 ```text
 # Called every 1s (Task1000ms)
@@ -16,7 +25,9 @@ float soc_low_reset   = soc_low_set  + soc_hyst   # 0.25
 float soc_high_reset  = soc_high_set - soc_hyst   # 0.75
 
 float gamma_b = 0.05     # offset learning gain
-float alpha_C = 0.10     # capacity EMA gain
+float alpha_C = 0.25     # capacity EMA gain, applied once per cycle
+float soc_mid_tol  = 0.05   # start b correction outside the low region
+float soc_mid_done = 0.005  # stop it again
 
 # --- Rated capacity (constant / calibration) ---
 float C_rated_as          # rated capacity [As]
@@ -25,8 +36,8 @@ float C_rated_as          # rated capacity [As]
 float C_min = 0.50 * C_rated_as
 float C_max = 1.20 * C_rated_as
 
-float b_frac = 0.10                 # |b| <= b_frac * C
-float b_step_max_frac = 0.001       # max |Δb| per second as fraction of C
+float b_frac = 1.50                 # |b| <= b_frac * C (after a store b = -C*SOC, so >= 1 needed)
+float b_step_max_frac = 0.01        # max |Δb| per second as fraction of C
 
 # --- Persistent (NVM) ---
 # Values in q-frame are stored rebased against current q_as
@@ -35,14 +46,15 @@ float C_as                    # slope/capacity [As]
 float soh                      # SOH = C_as / C_rated_as
 bool  have_low_anchor
 float q_low_as_nvm            # stored low anchor charge [As], rebased
-float soc_low_anchor           # stored as soc_cc (per your request)
+float soc_low_anchor           # measured SOC (soc_ocv) at the low anchor
 bool  was_above_high_set       # persistent cycle-state flag
 
 # --- Runtime (RAM) ---
 float q_as                     # integrated charge [As] (from shunt)
 float b_as                     # runtime offset: q at SOC=0 [As]
 float q_low_as                 # runtime low anchor charge [As]
-bool  ocv_valid                # rest & voltage stable
+bool  ocv_valid                # |I| < 10 A for > 60 s
+bool  mid_correction_active    # b correction outside the low region running
 float soc_ocv                  # OCV -> SOC (0..1)
 float soc_cc                   # SOC from CC using b_as, C_as
 
@@ -79,61 +91,38 @@ function Task1000ms():
     if soc_cc >= soc_high_set:
         was_above_high_set = true
 
-    # ============================================================
-    # 1) LOW REGION: b update (state uses soc_cc) + commit anchor at end
-    # ============================================================
-    if ocv_valid and (soc_cc <= soc_low_set):
+    low_region  = ocv_valid and (soc_ocv <= soc_low_set)
+    high_region = ocv_valid and (soc_ocv >= soc_high_set)
 
-        # Residual uses soc_ocv (measurement) against model q = b + C*SOC
+    # ============================================================
+    # 1) OFFSET b: always in the low region, elsewhere only on a clear deviation
+    # ============================================================
+    if not ocv_valid:
+        mid_correction_active = false
+    elif not low_region:
+        dev = abs(soc_ocv - soc_cc)
+        if dev > soc_mid_tol:  mid_correction_active = true
+        elif dev < soc_mid_done: mid_correction_active = false
+
+    if low_region or mid_correction_active:
         e = q_as - (b_as + C_as * soc_ocv)
+        delta_b = clamp(gamma_b * e, -b_step_max_frac * C_as, +b_step_max_frac * C_as)
+        b_as = clamp(b_as + delta_b, -b_frac * C_as, +b_frac * C_as)
+        soc_cc = clamp((q_as - b_as) / C_as, 0, 1)
 
-        # Raw update
-        delta_b = gamma_b * e
-
-        # Step clamp on b update
-        b_step_max = b_step_max_frac * C_as
-        delta_b = clamp(delta_b, -b_step_max, +b_step_max)
-
-        # Apply update
-        b_as = b_as + delta_b
-
-        # Value clamp for b (relative to C)
-        b_min = -b_frac * C_as
-        b_max = +b_frac * C_as
-        b_as  = clamp(b_as, b_min, b_max)
-
-        # Commit low anchor (store soc_cc per your request)
+    if low_region:
         have_low_anchor = true
         q_low_as        = q_as
-        soc_low_anchor  = soc_cc
+        soc_low_anchor  = soc_ocv
 
     # ============================================================
-    # 2) HIGH REGION: capacity update + SOH update
-    #    - State decision uses soc_cc
-    #    - Slope denominator uses soc_ocv (per your correction)
+    # 2) HIGH REGION: capacity update once per cycle + SOH update
     # ============================================================
-    if ocv_valid and have_low_anchor and (soc_cc >= soc_high_set):
-
-        # Two-point slope:
-        # numerator uses charge difference; denominator uses current soc_ocv vs stored low anchor soc_cc
-        C_new = (q_as - q_low_as) / (soc_ocv - soc_low_anchor)   # intended span ~0.2 -> 0.8
-
-        # Reject gross outliers (optional but recommended)
+    if high_region and have_low_anchor and (soc_ocv > soc_low_anchor):
+        C_new = (q_as - q_low_as) / (soc_ocv - soc_low_anchor)
         C_new = clamp(C_new, 0.30 * C_rated_as, 1.50 * C_rated_as)
-
-        # EMA update
-        C_as = (1 - alpha_C) * C_as + alpha_C * C_new
-
-        # Hard clamp
-        C_as = clamp(C_as, C_min, C_max)
-
-        # Re-clamp b to new C (keeps consistency after C changes)
-        b_min = -b_frac * C_as
-        b_max = +b_frac * C_as
-        b_as  = clamp(b_as, b_min, b_max)
-
-        # SOH update (allow > 1.0 up to 2.0)
-        soh = C_as / C_rated_as
-        soh = clamp(soh, 0.0, 2.0)
+        C_as  = clamp((1 - alpha_C) * C_as + alpha_C * C_new, C_min, C_max)
+        soh   = clamp(C_as / C_rated_as, 0.0, 1.5)
+        have_low_anchor = false     # next update needs a new low anchor (once per cycle)
 
 ```
