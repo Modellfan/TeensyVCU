@@ -1,0 +1,13 @@
+[
+  {"at": 0.0, "set": "vcu.vehicle_state", "value": 1},
+  {"after": 2.0, "wait_until": "dut.bms.state == 1", "timeout": 10},
+  {"after": 0.0, "set": "vcu.vehicle_state", "value": 2},
+  {"after": 0.0, "set": "vcu.close_contactors", "value": true},
+  {"after": 0.1, "wait_until": "dut.contactor.state == 4", "timeout": 10},
+  {"after": 0.5, "set": "vcu.vehicle_state", "value": 7, "log": "charging 16 A"},
+  {"after": 0.5, "set": "hv.charge_current_a", "value": 16},
+  {"after": 60.0, "set": "hv.charge_current_a", "value": 0},
+  {"after": 1.0, "set": "vcu.close_contactors", "value": false},
+  {"after": 0.1, "wait_until": "dut.contactor.state == 1", "timeout": 10},
+  {"after": 0.0, "set": "vcu.vehicle_state", "value": 1}
+]

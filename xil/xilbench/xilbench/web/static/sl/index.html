@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harness Model</title>
+  <link rel="stylesheet" href="/static/sl/sl.css">
+  <link rel="stylesheet" href="/static/tasks.css">
+  <link rel="stylesheet" href="/static/playback.css">
+</head>
+<body>
+  <header class="toolstrip">
+    <div class="ts-tabs">
+      <span class="ts-tab active">SIMULATION</span><span class="ts-tab">DEBUG</span><span class="ts-tab">APPS</span>
+      <span class="ts-title" id="model-title">model</span>
+      <a class="ts-link" href="/" title="Open the classic dashboard">Classic dashboard ↗</a>
+    </div>
+    <div class="ts-body">
+      <div class="ts-group">
+        <div class="ts-row">
+          <label class="ts-field">Stop Time <input id="stop-time" value="inf" size="6"></label>
+          <label class="ts-field">Pacing <select id="pacing">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1× (real time)</option>
+            <option value="2">2×</option><option value="5">5×</option><option value="0">off (max)</option></select></label>
+        </div>
+        <div class="ts-row">
+          <span class="ts-field muted" id="sim-mode">Mode: Software-in-the-Loop</span>
+        </div>
+        <div class="ts-glabel">PREPARE</div>
+      </div>
+      <div class="ts-group">
+        <div class="ts-row big">
+          <button class="ts-btn" id="btn-stepback" title="Reset to t = 0 (restart firmware)"><span class="ic">⏮</span>Restart</button>
+          <button class="ts-btn run" id="btn-run" title="Run / Pause"><span class="ic" id="run-ic">▶</span><span id="run-lbl">Run</span></button>
+          <button class="ts-btn" id="btn-step" title="Step forward 100 ms"><span class="ic">⏭</span>Step<br>Forward</button>
+          <button class="ts-btn" id="btn-stop" title="Stop: pause and reset"><span class="ic stop">■</span>Stop</button>
+        </div>
+        <div class="ts-glabel">SIMULATE</div>
+      </div>
+      <div class="ts-group">
+        <div class="ts-row big">
+          <button class="ts-btn" data-view="sdi" title="Simulation Data Inspector"><span class="ic">📈</span>Data<br>Inspector</button>
+          <button class="ts-btn" data-view="tasks" title="Task timing (scheduler trace, AUTOSAR-style)"><span class="ic">▤</span>Task<br>Timing</button>
+          <button class="ts-btn" id="btn-playback" title="Play back recorded runs, export, continue from a time"><span class="ic">⏪</span>Play-<br>back</button>
+          <button class="ts-btn" id="btn-values" title="Show/hide port value labels"><span class="ic">#</span>Port<br>Values</button>
+          <button class="ts-btn" id="btn-fit" title="Fit model to view"><span class="ic">⤢</span>Fit<br>View</button>
+        </div>
+        <div class="ts-glabel">REVIEW RESULTS</div>
+      </div>
+      <div class="ts-group">
+        <div class="ts-row big">
+          <button class="ts-btn" data-view="tm" title="Test Manager"><span class="ic">✔</span>Test<br>Manager</button>
+          <button class="ts-btn" id="btn-seq" title="Open the Test Sequence editor"><span class="ic">≡</span>Test<br>Sequence</button>
+          <button class="ts-btn" data-view="charts" title="Firmware state machines"><span class="ic">◎</span>State<br>Charts</button>
+        </div>
+        <div class="ts-glabel">TEST</div>
+      </div>
+    </div>
+  </header>
+  <nav class="wintabs" id="wintabs">
+    <span class="wtab active" data-view="model">Model</span>
+    <span class="wtab" data-view="charts">Firmware internals</span>
+    <span class="wtab" data-view="sdi">Simulation Data Inspector</span>
+    <span class="wtab" data-view="tm">Test Manager</span>
+    <span class="wtab" data-view="tasks">Task Timing</span>
+  </nav>
+  <div id="playback-host"></div>
+  <div class="workspace">
+    <aside class="pane left" id="browser"><div class="pane-title">Model Browser</div><div id="tree"></div></aside>
+    <section class="center" id="center">
+      <div class="view" id="view-model"><div class="breadcrumb" id="crumb"></div><svg id="canvas"></svg></div>
+      <div class="view hidden" id="view-charts"></div>
+      <div class="view hidden" id="view-sdi"></div>
+      <div class="view hidden" id="view-tm"></div>
+      <div class="view hidden" id="view-tasks"></div>
+    </section>
+    <aside class="pane right" id="inspector"><div class="pane-title">Property Inspector</div><div id="props" class="props"></div></aside>
+  </div>
+  <section class="diag" id="diag">
+    <div class="diag-title" id="diag-toggle">Diagnostic Viewer <span id="diag-count" class="muted"></span><span class="chev">▾</span></div>
+    <div class="diag-body" id="diag-body"></div>
+  </section>
+  <footer class="statusbar">
+    <span id="st-state">Ready</span><span id="st-replay"></span><span class="sb-sep"></span>
+    <span id="st-time">T=0.000</span><span id="st-load"></span><span id="st-solver"></span><span id="st-zoom">100%</span>
+  </footer>
+  <div id="windows"></div>
+  <div id="modal" class="modal hidden"></div>
+  <script src="/static/tasks.js"></script>
+  <script src="/static/playback.js"></script>
+  <script src="/static/vendor/elk.bundled.js"></script>
+  <script src="/static/sl/stateflow.js"></script>
+  <script src="/static/sl/sl.js"></script>
+</body>
+</html>

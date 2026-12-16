@@ -1,0 +1,10 @@
+[
+  {"at": 0.0, "set": "vcu.vehicle_state", "value": 1},
+  {"after": 2.0, "wait_until": "dut.bms.state == 1", "timeout": 10},
+  {"after": 0.0, "set": "vcu.close_contactors", "value": true},
+  {"after": 0.1, "wait_until": "dut.contactor.state == 4", "timeout": 10},
+  {"after": 0.0, "set": "vcu.vehicle_state", "value": 6},
+  {"after": 0.5, "set": "hv.drive_power_kw", "value": 40},
+  {"after": 3.0, "set": "vcu.transmit", "value": false, "log": "VCU stops sending"},
+  {"after": 5.0, "log": "observe: contactors stay closed? limits?"}
+]

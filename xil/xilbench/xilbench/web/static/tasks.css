@@ -1,0 +1,40 @@
+/* Task timing view, shared by the classic dashboard and the Simulink-style view */
+.tt {
+  --tt-ink: var(--ink, #1f1f1f); --tt-muted: var(--muted, #6b6b6b); --tt-line: var(--line, #d0d0d0);
+  --tt-bg: var(--panel, var(--canvas, #ffffff)); --tt-accent: var(--accent, var(--mw, #2f6fd6));
+  --tt-ready: #f2c94c; --tt-blocked: #e67e22; --tt-stripe: rgba(127, 127, 127, 0.07);
+  display: flex; flex-direction: column; gap: 6px; color: var(--tt-ink); font-size: 12px; min-width: 0;
+}
+.tt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tt-bar label { display: inline-flex; align-items: center; gap: 4px; }
+.tt-bar select, .tt-bar input { font: inherit; padding: 2px 4px; color: var(--tt-ink); background: var(--tt-bg); border: 1px solid var(--tt-line); border-radius: 4px; }
+.tt-btn { font: inherit; padding: 3px 9px; border: 1px solid var(--tt-line); border-radius: 4px; background: var(--tt-bg);
+  color: var(--tt-ink); cursor: pointer; text-decoration: none; }
+.tt-btn:hover { border-color: var(--tt-accent); }
+.tt-btn.on { background: var(--tt-accent); color: #fff; border-color: var(--tt-accent); }
+.tt-info { color: var(--tt-muted); margin-left: auto; }
+.tt-gbox { position: relative; border: 1px solid var(--tt-line); border-radius: 4px; overflow: hidden; }
+.tt-gantt, .tt-load { display: block; width: 100%; }
+.tt-load { border: 1px solid var(--tt-line); border-radius: 4px; }
+.tt-tip { position: absolute; background: rgba(20, 20, 20, 0.92); color: #fff; padding: 6px 8px; border-radius: 4px;
+  font-size: 11px; line-height: 1.45; pointer-events: none; white-space: nowrap; z-index: 5; }
+.tt-tip.hidden { display: none; }
+.tt-sub { font-weight: 600; margin-top: 4px; }
+.tt-note { color: var(--tt-muted); font-size: 11px; line-height: 1.5; }
+.tt-key { display: inline-block; width: 12px; height: 9px; vertical-align: middle; margin-left: 6px; border-radius: 1px; }
+.tt-key.act { width: 0; height: 0; border: 5px solid transparent; border-bottom: 7px solid var(--tt-muted); border-top: 0; }
+.tt-key.ready { background: var(--tt-ready); }
+.tt-key.run { background: var(--tt-accent); }
+.tt-key.blk { background: var(--tt-blocked); }
+.tt-table { border-collapse: collapse; width: 100%; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tt-table th { text-align: right; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--tt-line); white-space: nowrap; }
+.tt-table td { text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--tt-line); white-space: nowrap; }
+.tt-table th:nth-child(2), .tt-table td:nth-child(2), .tt-table th:nth-child(3), .tt-table td:nth-child(3) { text-align: left; }
+.tt-table td.muted { color: var(--tt-muted); }
+.tt-table tr.late td { background: rgba(210, 59, 47, 0.12); }
+.tt-table tr.jit td:nth-child(11), .tt-table tr.jit td:nth-child(12) { color: #c0392b; font-weight: 600; }
+.tt-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.tt-share { display: inline-block; width: 60px; height: 7px; background: var(--tt-line); border-radius: 2px; vertical-align: middle; overflow: hidden; }
+.tt-share i { display: block; height: 100%; }
+.tt-gbox, .tt-table { max-width: 100%; }
+.tt > table { display: block; overflow-x: auto; }

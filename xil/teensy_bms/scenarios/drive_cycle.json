@@ -1,0 +1,17 @@
+[
+  {"at": 0.0, "set": "vcu.vehicle_state", "value": 1, "log": "standby"},
+  {"after": 2.0, "wait_until": "dut.bms.state == 1", "timeout": 10},
+  {"after": 0.5, "set": "vcu.vehicle_state", "value": 2},
+  {"after": 0.0, "set": "vcu.close_contactors", "value": true, "log": "request HV"},
+  {"after": 0.1, "wait_until": "dut.contactor.state == 4", "timeout": 10},
+  {"after": 0.5, "set": "vcu.vehicle_state", "value": 6, "log": "drive"},
+  {"after": 1.0, "set": "hv.drive_power_kw", "value": 30},
+  {"after": 10.0, "set": "hv.drive_power_kw", "value": 80},
+  {"after": 5.0, "set": "hv.drive_power_kw", "value": -20, "log": "regen"},
+  {"after": 5.0, "set": "hv.drive_power_kw", "value": 15},
+  {"after": 10.0, "set": "hv.drive_power_kw", "value": 0},
+  {"after": 1.0, "set": "vcu.vehicle_state", "value": 3},
+  {"after": 0.0, "set": "vcu.close_contactors", "value": false, "log": "HV off"},
+  {"after": 0.1, "wait_until": "dut.contactor.state == 1", "timeout": 10},
+  {"after": 0.5, "set": "vcu.vehicle_state", "value": 1, "log": "standby"}
+]
