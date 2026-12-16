@@ -106,7 +106,7 @@ def test_tc_con_06_positive_fails_to_close(bench):
 
 
 def test_tc_con_07_fault_while_closed_keeps_coils_until_open_request(bench):
-    """TC-CON-07 (BMS-REQ-009/-016, BMS-DEC-010): negative contactor feedback lost while closed ->
+    """TC-CON-07 (BMS-REQ-009/-016, BMS-DEC-012): negative contactor feedback lost while closed ->
     fault reported (DTC, BMS FAULT), coils stay on; the VCU's open request then opens and the
     manager stays in FAULT."""
     boot(bench)
@@ -124,7 +124,7 @@ def test_tc_con_07_fault_while_closed_keeps_coils_until_open_request(bench):
 
 
 def test_tc_con_18_positive_aux_contact_glitch_while_closed(bench):
-    """TC-CON-18 (BMS-DEC-010): the positive aux contact reports 'open' while closed (unexpected open)
+    """TC-CON-18 (BMS-DEC-012): the positive aux contact reports 'open' while closed (unexpected open)
     -> contactor fault reported, coil stays on."""
     boot(bench)
     close_hv(bench)

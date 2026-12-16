@@ -101,6 +101,9 @@ public:
   {
     _state = STATE::INIT;
     _last_valid_ms = 0;
+    _u1_received = false;
+    _u1_status_valid = false;
+    _last_u1_ms = 0;
     _first_current = true;
     _prev_ms = millis();
     _dtc = SHUNT_DTC_NONE;
@@ -225,9 +228,14 @@ public:
     { // Voltage 1 [1 mV / LSB]
       _st_U1 = parseStatus_(b1);
       handleStatusFault_(_st_U1, SHUNT_DTC_STATUS_U1_ERROR, StatusChannel::U1);
-      if (!_st_U1.system_err)
+      const float voltage = raw / 1000.0f;
+      _u1_status_valid = !m.ext && !m.rtr && !_st_U1.ocs && !hasStatusError_(_st_U1) &&
+                         voltage >= 0.0f && voltage <= BMS_PACK_VOLTAGE_MAX_V;
+      if (_u1_status_valid)
       {
-        _u1_V = raw / 1000.0f;
+        _u1_V = voltage;
+        _last_u1_ms = now;
+        _u1_received = true;
         param::u_input_hvbox = _u1_V;
         maybeRecoverFromFault_();
       }
@@ -357,6 +365,11 @@ public:
   // Main measured values
   float current_A() const { return _cur_A; }
   float u1_V() const { return _u1_V; }
+  bool u1_valid() const
+  {
+    return _u1_received && _u1_status_valid &&
+           static_cast<uint32_t>(millis() - _last_u1_ms) <= ISA_SHUNT_U1_TIMEOUT_MS;
+  }
   float u2_V() const { return _u2_V; }
   float u3_V() const { return _u3_V; }
   float temp_C() const { return _temp_C; }
@@ -772,6 +785,9 @@ private:
   // State
   STATE _state = STATE::INIT;
   uint32_t _last_valid_ms = 0;
+  uint32_t _last_u1_ms = 0;
+  bool _u1_received = false;
+  bool _u1_status_valid = false;
   ShuntDTC _dtc = SHUNT_DTC_NONE;
 
   // Measurements (latest)

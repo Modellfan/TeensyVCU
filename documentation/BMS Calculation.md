@@ -2,8 +2,8 @@
 
 Solid blocks are implemented (branch `sil/soc-soh`, 2026-12-16); dashed grey blocks are planned and
 not in the code yet. The current limit chain runs every 100 ms (`BMS::update_current_limits()`),
-the SOC and the R0 lookup every 1 s. Decisions: BMS-DEC-008 (SOC/SOH), BMS-DEC-009 (current limits);
-BMS-DEC-010 (a fault never opens the contactors); open: RMS limiter (`Operating Current Limiter.tex`).
+the SOC and the R0 lookup every 1 s. Decisions: BMS-DEC-010 (SOC/SOH), BMS-DEC-011 (current limits);
+BMS-DEC-012 (a fault never opens the contactors); open: RMS limiter (`Operating Current Limiter.tex`).
 
 :::mermaid
 flowchart TD
@@ -12,7 +12,7 @@ flowchart TD
   A1["Sensor inputs:<br>cell_voltage[], cell_temp[], pack_current, dt"]
 
   %% SOC
-  A3["Coulomb counting with OCV correction<br>fn: update_soc_coulomb_counting()<br>(BMS-DEC-007/-008)"]
+  A3["Coulomb counting with OCV correction<br>fn: update_soc_coulomb_counting()<br>(BMS-DEC-009/-010)"]
 
   %% Table lookups
   B1["Continuous current limits<br>from coldest temperature<br>fn: lookup_current_limits()"]

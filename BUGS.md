@@ -9,8 +9,8 @@ CMUs, shunt, VCU and HV circuit.
 **Re-check 2026-12-16** (branch `sil/soc-soh` = `origin/master` `136cb37` with PRs #78–#83 plus the
 former working-copy changes as commit "WIP: persist coulomb state on shunt fault edge"): full SIL
 suite re-run, bench adapted to the new BMS state `SHUTDOWN` and the 3000 ms precharge timeout.
-SOC/SOH algorithm checked at unit level (`xil/teensy_bms/tests/test_soh.py`); new finding BUG-38.
-On the same branch BUG-07, BUG-24 and BUG-38 were then fixed (Q-17, BMS-DEC-007/-008); their
+SOC/SOH algorithm checked at unit level (`xil/teensy_bms/tests/test_soh.py`); new finding BUG-40.
+On the same branch BUG-07, BUG-24 and BUG-40 were then fixed (Q-17, BMS-DEC-009/-010); their
 tests are green and no longer `xfail`.
 
 **GitHub:** every finding is also an issue (#85–#121, labels `bug` + `severity:*`), created 2026-11-09.
@@ -33,8 +33,8 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed on `sil/soc-soh`** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
 | BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
-| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-010); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
-| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-009/-010) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
+| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-012); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
+| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-011/-012) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed on `sil/soc-soh`** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
@@ -67,8 +67,10 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-35 | low | Code_Reference.md and other documentation are outdated | review | [#119](https://github.com/Modellfan/TeensyVCU/issues/119) |
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
 | BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
-| BUG-38 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
-| BUG-39 | medium | Shunt restart while the BMS runs: As counter jump is taken over (SOC jump, stale SOH anchor); every shunt fault edge writes the EEPROM | SIL TC-SOC-13 – **fixed on `sil/soc-soh`** | – (not filed yet) |
+| BUG-38 | high | Contactor telemetry overlaps OpenInverter SDO node 1; fixed, owner approved 2026-12-16 | SIL TC-CAN-08 (see dated entry below) | [#124](https://github.com/Modellfan/TeensyVCU/issues/124) |
+| BUG-39 | critical | CMU loss silently lowers reported pack voltage; U1 source/comparison prepared for review, vehicle cause still open | code inspection, target build; no new SIL | [#122](https://github.com/Modellfan/TeensyVCU/issues/122) |
+| BUG-40 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
+| BUG-41 | medium | Shunt restart while the BMS runs: As counter jump is taken over (SOC jump, stale SOH anchor); every shunt fault edge writes the EEPROM | SIL TC-SOC-13 – **fixed on `sil/soc-soh`** | – (not filed yet) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -77,6 +79,12 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 ---
 
 ## Critical
+
+### BUG-39 – Vehicle module loss reduces reported pack voltage (#122)
+- **Added:** 2026-12-16, separate from the historical review above.
+- **Evidence:** #122 records one/two module-voltage deficits in vehicle logs. `BatteryPack::get_pack_voltage()` sums only OPERATING modules; `BMS::send_battery_status_message()` formerly transmitted that partial sum. This confirms the reporting mechanism, not the cause of the module faults.
+- **Reporting fix:** U1 becomes CAN/HMI voltage source (owner confirmed); independent U1 quality and voltage-mismatch DTCs per BMS-DEC-008 and the CAN specification. Console shows U1 quality and the available-module sum. Diagnostic defaults were owner-approved 2026-12-16.
+- **Status:** reporting/diagnostics implemented and owner-approved 2026-12-16; target build passed 2026-12-16, no new functional/hardware evidence. Issue stays open for CMU drop-out diagnosis, wiring and CAN load investigations. No SIL run per owner request.
 
 ### BUG-01 – Current limits are always 0 A in normal operation
 - **Where:** `src/bms/battery_manager.cpp:26-27` (init 0), `:177-178` (only written in FAULT),
@@ -92,7 +100,7 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
   derating → RMS/EWMA limiter → min-select → limp-home → rate limiter, and write the result to
   `max_*_current`.
 
-**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Minimal chain per BMS-DEC-009 in `BMS::update_current_limits()`
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Minimal chain per BMS-DEC-011 in `BMS::update_current_limits()`
 (100 ms): continuous table (coldest sensor) × voltage derating × high-temperature derating
 (hottest sensor, 45 → 60 °C) → 0 A with implausible cell data → limp home in FAULT → rate limiter
 (up 20 A/s, down at once). SIL TC-LIM-01, TC-LIM-05…-09 pass. RMS/EMA limiter, dynamic voltage
@@ -149,7 +157,7 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-PROT-01, -02, -03.
 - **Fix:** add warning/fault thresholds with debounce for cell V and T, reduce the limits to 0
   (with warning on CAN), and open the contactors at the safety limits (see BUG-05).
-- **Partly addressed on `sil/soc-soh` (BMS-DEC-009):** the sent limits now go to 0 A at the
+- **Partly addressed on `sil/soc-soh` (BMS-DEC-011):** the sent limits now go to 0 A at the
   operating voltage limits (derating) and from 60 °C (hottest sensor). Still missing: warning/fault,
   debounce, contactor reaction; TC-PROT-01…-03 stay xfail for that part.
 
@@ -158,12 +166,12 @@ which is never written (BUG-22).
 - **Effect:** the last contactor command stays active. If the VCU crashes while HV is on, the
   contactors remain closed indefinitely; the BMS keeps balancing based on a stale vehicle state.
 - **Evidence:** SIL TC-FLT-01 (VCU silent 4 s → contactors still CLOSED).
-- **Owner decision 2026-12-16 (BMS-DEC-010):** the contactors keep their state on VCU loss; the
+- **Owner decision 2026-12-16 (BMS-DEC-012):** the contactors keep their state on VCU loss; the
   BMS only flags the timeout. TC-FLT-01 now checks that. Remaining finding: balancing keeps using
   the last vehicle state.
 
 ### BUG-05 – BMS FAULT does not open the contactors
-**Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-010, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
+**Closed 2026-12-16: not a bug, required behaviour (BMS-DEC-012, BMS-REQ-016).** Opening while driving destroys the motor; only the VCU opens.
 - **Where:** `battery_manager.cpp:186-199` "Stay in fault until power cycle; keep contactors as-is";
   limp-home values `:177-178`.
 - **Effect:** with all CMUs lost (no cell data at all) the contactors stay closed and the BMS
@@ -171,13 +179,21 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-FLT-02 (xfail), TC-FLT-03 (characterisation: 50 A / 0 A in FAULT).
 - **Open question:** which faults must open the contactors (immediately / when current is low /
   after a timeout)?
-- **Owner decision 2026-12-16 (Q-10, BMS-DEC-009):** limp home stays as in `BMS Calculation.md`:
+- **Owner decision 2026-12-16 (Q-10, BMS-DEC-011):** limp home stays as in `BMS Calculation.md`:
   in FAULT the discharge limit is at least 50 A, also without cell data; charge 0 A. Only the
   contactor part of this bug remains.
 
 ---
 
 ## High
+
+### BUG-38 – Contactor telemetry overlaps OpenInverter SDO (issue #124)
+- **Added:** 2026-12-16; this entry is separate from the historical 2026-11-09 review above.
+- **Where:** `src/settings.h`, `BMS::send_contactor_telemetry_message()`; OpenInverter `libopeninv/src/cansdo.cpp` routes `0x600 + nodeId` to `ProcessSDO`.
+- **Reproduction:** TC-CAN-08 failed on the original sender because actual BMS frames used `0x601`, inside the SDO request range (2026-12-16). Successful parameter writes from this payload have not been established.
+- **Fix:** Move the telemetry identifier as specified in `CAN_Message_Packing.md` / BMS-DEC-007; preserve the 8-byte payload and 100-ms cycle, with no legacy duplicate. Add the previously missing diagnostic frame to the Zombie-Slave DBC and its esp32VCU copy. Preserve Zombie-Slave's SDO filters; no supplementary telemetry parser exists there.
+- **Evidence after fix (2026-12-16):** TC-CAN-08: 4 passed (OPEN, CLOSED, loaded, supply loss); Teensy 4.1 PlatformIO build passed. Both DBCs loaded with cantools in strict mode; five reference payloads decoded and re-encoded correctly, and all pre-existing message definitions stayed unchanged.
+- **Status:** fixed, owner reviewed and approved 2026-12-16. No hardware evidence or deployment; overall SIL result is recorded in TESTPLAN.md separately.
 
 ### BUG-06 – Contactors can stay closed forever while current > 2 A
 - **Where:** `contactor_manager.cpp:185` `if (canOpenPositiveContactor())`, `:545-548`
@@ -271,7 +287,7 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Open question:** is the shunt always powered together with the Teensy? Otherwise store
   the shunt counter itself (or reset the IVT-S counter by command).
 
-### BUG-38 – Capacity learning cannot correct an over-estimated capacity
+### BUG-40 – Capacity learning cannot correct an over-estimated capacity
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** High anchor gated on `soc_ocv ≥ 80 %`; TC-SOH-04 passes.
 - **Where:** `coulomb_counting.cpp:254` – the high anchor is taken only when `soc_cc ≥ 80 %`.
 - **What:** `soc_cc = (q − b) / C`. If the stored capacity C is larger than the real one, `soc_cc`
@@ -359,7 +375,7 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** `BMS::soc` = coulomb counting SOC in % (`update_soc_coulomb_counting()`);
 TC-HMI-01 passes. The R0 lookup now gets the real SOC (its value is still unused).
 
-### BUG-39 – Shunt restart while the BMS runs
+### BUG-41 – Shunt restart while the BMS runs
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).**
 - **Where:** `current.h` As frame: `_as_As = as_abs − _as_offset_As` with the IVT-S absolute
   counter; `coulomb_counting.cpp` FAULT → INIT recovery (WIP commit); `battery_manager.cpp`

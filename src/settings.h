@@ -32,6 +32,11 @@
 #define ISA_SHUNT_CAN can1
 #define ISA_SHUNT_TIMEOUT 100 //Timeout in ms, when no new message is recieved 
 #define ISA_SHUNT_MAX_TEMPERATURE 70
+// U1 is the pack-voltage source. Defaults approved 2026-12-16; vehicle validation pending.
+#define ISA_SHUNT_U1_TIMEOUT_MS 100UL
+#define BMS_PACK_VOLTAGE_MAX_V 650.0f // Existing 0x41A signal range.
+#define BMS_PACK_VOLTAGE_MISMATCH_V 10.0f
+#define BMS_PACK_VOLTAGE_MISMATCH_TIME_MS 5000UL
 
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // Contactor Manager Settings
@@ -76,7 +81,8 @@
 #define BMS_MSG_LIMITS 0x41C
 #define BMS_MSG_SOC 0x41D
 #define BMS_MSG_HMI 0x41E
-#define BMS_MSG_CONTACTOR_TELEMETRY 0x601
+// Keep BMS telemetry outside OpenInverter SDO request/reply identifiers.
+#define BMS_MSG_CONTACTOR_TELEMETRY 0x41F
 #define BMS_VCU_TIMEOUT 300
 
 #define BMS_ENERGY_AVG_WINDOW_SEC 60.0f
@@ -106,7 +112,7 @@
 #define BMS_LIMP_HOME_DISCHARGE_CURRENT 50.0f
 #define BMS_LIMP_HOME_CHARGE_CURRENT    0.0f
 
-// Current limit chain (BMS-REQ-013, BMS-DEC-009)
+// Current limit chain (BMS-REQ-013, BMS-DEC-011)
 // High-temperature derating with the hottest sensor: 100 % up to START, linear to 0 A at END.
 #define BMS_HIGH_TEMP_DERATE_START_C 45.0f
 #define BMS_HIGH_TEMP_DERATE_END_C   60.0f

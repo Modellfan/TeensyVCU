@@ -33,7 +33,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-009 | TC-CON-05 welded, TC-CON-06 fails to close, TC-CON-07 negative lost while closed (coils stay on until open request), TC-CON-08 supply, TC-CON-15 DTC accumulation, TC-CON-16 precharge relay, TC-CON-18 aux contact glitch while closed | S | 2026-12-16 (`sil/soc-soh`): 6 passed; TC-CON-15 xfail (BUG-16) |
 | BMS-REQ-010 | TC-CON-01 command latency | S | passed |
 | BMS-REQ-011 | TC-VCU-01 CRC, TC-VCU-02 timeout flag, TC-VCU-03 range, TC-FLT-01 contactors stay closed on VCU loss | S | 2026-12-16 (`sil/soc-soh`): 3 passed; TC-VCU-03 xfail (BUG-20) |
-| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
+| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks, TC-CAN-08 contactor telemetry outside SDO (added 2026-12-16; result below) | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
 | BMS-REQ-013 | TC-LIM-01 limits sent, TC-LIM-02 table (5 points), TC-LIM-03 cold derating, TC-LIM-04 voltage derating, TC-LIM-05 sent limit = chain, TC-LIM-06 ramp up ≤ 20 A/s / down at once, TC-LIM-07 high-temperature derating, TC-LIM-08 invalid cell data + limp home, TC-LIM-09 shutdown 0 A, TC-FLT-03 limp home; U: TC-LUT-01 axes ascending, TC-LUT-02 every point/midpoint of the four current-limit tables | U/S | 2026-12-16 (`sil/soc-soh`): all passed |
 | BMS-REQ-014 | TC-PROT-01 over-voltage, TC-PROT-02 under-voltage (limits part met, warning/fault missing) | S | xfail (BUG-03) |
 | BMS-REQ-015 | TC-PROT-03 over-temperature | S | xfail (BUG-03) |
@@ -52,6 +52,29 @@ Bench tests (`xil/xilbench/tests`, `xil/teensy_bms/tests/test_xil_paths.py`): fr
 The dashboard's **Tests** tab runs the same suite (grouped by the table below) and can replay single tests live.
 
 ## 3. Run
+
+2026-12-16 (#122): BMS-REQ-012/-025 changed to U1 pack voltage and debounced
+CMU-sum diagnostics. Pending functional cases: module loss leaves CAN voltage
+at U1; partial startup, short/extended/remote/status-bad/negative/out-of-range U1,
+U1 age boundary and recovery; mismatch threshold/debounce, negative feedback open,
+module loss after first OPERATING, comparison loss and confirmed-DTC clearing.
+The direct comparison also needs short staggered 50-V load-step cases, debounce
+cancellation and persistent-offset recovery. CAN backlog and continuous wide
+voltage swings remain limitations; numeric defaults were owner-approved but are not vehicle-validated.
+Only target compilation is checked in this change; no SIL/hardware run per owner
+request. Historic test results above do not verify these new criteria.
+`platformio run -e teensy41` passed on 2026-12-16. Both downstream DBCs loaded in
+cantools strict mode with the new DTC labels. These checks do not prove behaviour.
+
+Issue #124 adds **TC-CAN-08** (`xil/teensy_bms/tests/test_contactor_telemetry.py`)
+to BMS-REQ-012: real firmware transmission on the dedicated contactor telemetry ID,
+standard frame/DLC, 100-ms cycle, exact state/DTC/flag payloads in OPEN, CLOSED,
+loaded operation and supply-loss fault; no BMS traffic in either SDO identifier range,
+including startup and transitions. This is separate from the 2026-11-09 results above.
+
+2026-12-16 (#124): the targeted TC-CAN-08 run passed all 4 cases; the Teensy 4.1
+PlatformIO build passed. The full SIL run was stopped at the owner's request;
+there is no completed full-suite result for this change. No hardware was exercised.
 
 ```powershell
 python -m pytest xil -q                 # everything (~6 min)

@@ -187,7 +187,7 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
         soc_cc_ = 0.0f;
     }
 
-    // OCV validity: rest time and settled cell voltages (BMS-DEC-007, BMS-DEC-011).
+    // OCV validity: rest time and settled cell voltages (BMS-DEC-009, BMS-DEC-013).
     if (std::fabs(param::current) < CC_REST_THRESHOLD_A)
     {
         ocv_rest_timer_ += dt_s;
@@ -251,7 +251,7 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
     }
 
     // The regions are decided by the measured OCV SOC, not by the counted SOC, so a wrong
-    // estimate cannot keep itself out of the correction (BUG-07, BUG-38, Q-17).
+    // estimate cannot keep itself out of the correction (BUG-07, BUG-40, Q-17).
     const bool low_region = ocv_valid_ && (soc_ocv_ <= soc_low_set);
     const bool high_region = ocv_valid_ && (soc_ocv_ >= soc_high_set);
 

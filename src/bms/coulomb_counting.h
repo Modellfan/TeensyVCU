@@ -8,14 +8,14 @@
 
 // Enhanced Coulomb Counting constants
 #define CC_REST_THRESHOLD_A 10.0f
-#define CC_REST_TIME_MIN_S 60.0f // BMS-DEC-007: OCV valid after 60 s with |I| < CC_REST_THRESHOLD_A
-// BMS-DEC-011: the cell voltages must also have settled: the mean of the newest
+#define CC_REST_TIME_MIN_S 60.0f // BMS-DEC-009: OCV valid after 60 s with |I| < CC_REST_THRESHOLD_A
+// BMS-DEC-013: the cell voltages must also have settled: the mean of the newest
 // CC_OCV_STABLE_AVG samples differs by at most CC_OCV_STABLE_MAX_DV from the mean of the oldest
 // CC_OCV_STABLE_AVG samples of a CC_OCV_STABLE_WINDOW_S window (lowest and highest cell).
 #define CC_OCV_STABLE_WINDOW_S 30
 #define CC_OCV_STABLE_AVG 5
 #define CC_OCV_STABLE_MAX_DV 0.002f
-// BMS-DEC-011: right after start-up a settled voltage over the first window means the pack has
+// BMS-DEC-013: right after start-up a settled voltage over the first window means the pack has
 // rested for a long time while the BMS was off: the OCV counts after this window already.
 #define CC_STARTUP_REST_TIME_S ((float)CC_OCV_STABLE_WINDOW_S)
 #define CC_CAP_RATED_AS (94.0f * 3600.0f)
@@ -87,7 +87,7 @@ private:
     bool mid_correction_active_ = false; // b correction outside the low region running
     uint32_t last_as_rebase_count_ = 0U; // shunt counter discontinuities already seen
 
-    // OCV settling check (BMS-DEC-011): one sample per update (1 Hz) while at rest
+    // OCV settling check (BMS-DEC-013): one sample per update (1 Hz) while at rest
     static constexpr int kVoltRing = CC_OCV_STABLE_WINDOW_S + 1;
     float v_min_ring_[kVoltRing] = {0.0f};
     float v_max_ring_[kVoltRing] = {0.0f};

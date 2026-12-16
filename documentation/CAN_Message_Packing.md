@@ -16,6 +16,15 @@ Sign convention used by the BMS on CAN:
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
 
+Pack Voltage is the IVT-S **U1** input measurement (`param::u_input_hvbox`),
+independent of how many CMUs are OPERATING (#122, BMS-DEC-008). The last accepted
+U1 is retained on invalid/stale input (initially 0); `PACK_VOLTAGE_INVALID` in
+0x41C byte 5 marks that value unusable. There is no CMU-sum fallback.
+U1 quality requires a standard data frame of at least 6 bytes, all U1 status
+error/OCS flags clear, range 0..650 V and age <=100 ms. Fresh 0 V is a valid
+measurement; this is separate from the HV monitor's minimum/precharge criteria.
+The 100-ms CAN transmission period stays unchanged.
+
 ## MSG2: `BMS_CELL_TEMP` (0x41B, 10 Hz)
 
 | Byte | Signal | Type | Scaling/Offset | Range | Notes |
@@ -48,7 +57,29 @@ Current firmware transmits `BMS::dtc` in MSG3 byte 5. The bit mapping is:
 | 2 | `DTC_BMS_PACK_FAULT` | Battery pack reported fault. |
 | 3 | `DTC_BMS_CONTACTOR_FAULT` | Contactor manager entered FAULT state. |
 | 4 | `DTC_BMS_SHUNT_FAULT` | Shunt/current measurement reported fault. |
-| 5-7 | (reserved) | Unused; transmit as 0. |
+| 5 | `DTC_BMS_PACK_VOLTAGE_MISMATCH` | Absolute U1-to-CMU-sum difference >10 V continuously for >=5 s. Clears on a valid comparison within 10 V. |
+| 6 | `DTC_BMS_PACK_VOLTAGE_INVALID` | No accepted U1, latest U1 status/range invalid, or last accepted U1 older than 100 ms. Clears on valid U1. |
+| 7 | (reserved) | Unused; transmit as 0. |
+
+Voltage comparison runs every 100 ms after the pack first reaches OPERATING and
+only while U1 is valid and the negative contactor feedback is closed. Later CMU
+faults do not disable it: the available-module sum may be incomplete or zero,
+while U1 remains the pack-voltage source. Missing prerequisites cancel a pending
+debounce but do not clear a confirmed mismatch.
+
+The module poll interval is 13 ms over eight possible addresses (104 ms per
+round); the reader takes one CAN frame per 2 ms and U1 is configured at 20 ms.
+The diagnostic uses a direct absolute difference with configurable tolerance
+and debounce: owner-approved defaults are 10 V and 5 s (2026-12-16). A matching sample cancels the
+pending timer and clears the mismatch. No history buffer or extra sampling task
+is used. The longer debounce tolerates short staggered load transients, but does
+not synchronise acquisition or guarantee immunity to continuously changing load
+or CAN backlog. Vehicle validation remains pending.
+
+Bits 5/6 alone do not change the BMS state, limits or contactor commands. Existing
+receiver policy still applies: Zombie-Slave treats any nonzero BMS DTC as a fault
+and sets `BMS_DataValid` false; new diagnostics are therefore not neutral to its
+data-validity/error reporting. Receivers must inspect bit 6 before using voltage.
 
 Notes:
 - Byte 4 value `7` means the contactor manager state machine is in `FAULT`.
@@ -75,7 +106,15 @@ Notes:
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
 
-## Extra section: explicit contactor telemetry mirrored from serial console (`BMS_CONTACTOR_TELEMETRY`, 0x601, 10 Hz)
+## Extra section: explicit contactor telemetry mirrored from serial console (`BMS_CONTACTOR_TELEMETRY`, 0x41F, 10 Hz)
+
+Standard 11-bit CAN identifier, DLC 8, period 100 ms. This replaces the old
+`0x601` identifier (issue #124, BMS-DEC-007), which overlaps the OpenInverter SDO
+request for node 1. Payload and cycle remain unchanged; the BMS does not send a
+compatibility copy on `0x601`. SDO filters on other ECUs must retain their SDO IDs.
+Diagnostic receivers must use `0x41F`; historical `0x601` logs need the old mapping.
+The Zombie-Slave DBC and its esp32VCU copy describe this supplementary frame;
+the existing Zombie-Slave BMS parser still consumes only `0x41A` through `0x41E`.
 
 This message explicitly publishes the same contactor values printed by serial console command `s` (`print_contactor_status()`):
 - Manager state
