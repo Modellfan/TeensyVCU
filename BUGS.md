@@ -31,7 +31,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | ID | Severity | Topic | Evidence | Issue |
 |---|---|---|---|---|
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01 | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
-| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-SOH-06 | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
+| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
 | BUG-04 | critical | VCU communication loss has no reaction | SIL TC-FLT-01 | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
 | BUG-05 | critical | BMS FAULT does not open the contactors, limp-home allows 50 A without cell data | SIL TC-FLT-02/-03 | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
@@ -121,6 +121,15 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 - **Evidence:** SIL TC-LIM-02 (5 points), TC-LIM-03, TC-SOC-05 (4 points); U TC-SOH-06.
 - **Fix:** sort the axes ascending (reverse rows/columns), or make `Map2D/Map3D` direction
   aware. Add a host unit test per table.
+
+**Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** The three headers keep their
+values; only the order changed: temperature axis of the current limits and of SOC(OCV), SOC axis
+of R0 now ascending, with rows/columns reversed to match. `Map2D3D.h` is unchanged. New U
+TC-LUT-01…-05 (`test_luts.py`) read the tables from the headers and check every axis for ascending
+order, every grid point, every interval/cell midpoint and the clamping; with the old tables 10 of
+13 fail. TC-LIM-02/-03, TC-SOC-05 and TC-SOH-06 pass. Not changed by this fix: the table itself
+gives 0 % at ≤ 3.40 V (cell data, not interpolation), and the R0 lookup is still fed by `BMS::soc`,
+which is never written (BUG-22).
 
 ### BUG-03 – No cell voltage / temperature protection
 - **Where:** `src/settings.h:89-102` defines `SAFETY_LIMIT_CHARGE 4.25`, `SAFETY_LIMIT_DISCHARGE 1.5`,

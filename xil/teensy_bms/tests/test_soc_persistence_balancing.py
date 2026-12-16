@@ -77,8 +77,7 @@ def test_tc_soc_04_bms_only_reset(bench):
 def test_tc_soc_05_ocv_table(luts, ocv, temp, expected):
     """TC-SOC-05: SOC(OCV, T) equals the table in soc_lookup.h at the grid points."""
     got = luts.L.tb_soc_from_ocv(temp, ocv)
-    if abs(got - expected) > 0.3:
-        pytest.xfail(f"BUG-02: SOC LUT returns {got:.2f} % instead of {expected} % ({ocv} V, {temp} degC)")
+    assert abs(got - expected) <= 0.3, f"SOC LUT returns {got:.2f} % instead of {expected} % ({ocv} V, {temp} degC)"
 
 
 def test_tc_per_01_ring_buffer_survives_many_writes(bench):

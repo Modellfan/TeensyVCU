@@ -48,7 +48,7 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Requirements:** BMS-REQ-017, -018
 - **Decision:** the low/high regions and the low anchor use the OCV SOC (`soc_ocv`), not the counted SOC. Outside the low region the offset `b` is corrected only when OCV and count differ by more than 5 % (until < 0.5 %). The capacity is updated once per cycle (anchor cleared after the update) with weight α = 0.25. Constants stay as in the code (`b_frac` 1.5, step 1 % of C per second); the ECC document follows the code.
 - **Alternatives:** gating on `soc_cc` as in the original pseudocode (a wrong estimate never corrects itself, BUG-07/-38); update every second (one bad OCV sample overwrites C, BUG-24); α = 0.1 (robust but ~20 cycles to follow a change); correcting `b` at any deviation (SOC jitter in the flat middle of the OCV curve).
-- **Consequences:** fresh start and drifted SOC are corrected after a rest; SOC can jump by up to a few % when a correction runs (rate ≤ 1 % of C per second). The quality of every correction now depends fully on the OCV table (BUG-02 must be fixed before this is useful on the car) and on the rest criterion (BMS-DEC-007).
+- **Consequences:** fresh start and drifted SOC are corrected after a rest; SOC can jump by up to a few % when a correction runs (rate ≤ 1 % of C per second). The quality of every correction now depends fully on the OCV table (BUG-02, fixed on `sil/soc-soh`, was a precondition) and on the rest criterion (BMS-DEC-007).
 
 ## BMS-DEC-006 – Contactor control: BMS switches precharge and positive, negative is external (existing)
 - **Status:** accepted (existing) – reasoning to be confirmed (Q-03)

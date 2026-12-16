@@ -9,7 +9,7 @@ Two OCV sources:
 - ``fw_ocv``: the voltage at which the firmware's own SOC(OCV) table returns the true SOC.
   This isolates the learning algorithm from table errors.
 - ``cell_ocv``: the pack model's cell OCV (the physical voltage). Shows the combined effect of
-  the table (BUG-02) and the algorithm.
+  the table and the algorithm (TC-SOH-06 failed before BUG-02 was fixed).
 """
 
 from __future__ import annotations
@@ -95,8 +95,8 @@ def L(luts):
 
 
 def test_tc_soh_00_firmware_table_is_monotonic(L):
-    """Precondition for fw_ocv: the firmware SOC(OCV) rises with voltage at 25 degC above 3.50 V (SOC > 2 %)."""
-    vs = [3.50 + 0.01 * k for k in range(75)]  # below 3.50 V the table dips negative (BUG-02, TC-SOC-05)
+    """Precondition for fw_ocv: the firmware SOC(OCV) rises with voltage at 25 degC (3.40..4.15 V)."""
+    vs = [3.40 + 0.01 * k for k in range(76)]
     socs = [L.tb_soc_from_ocv(25.0, v) for v in vs]
     assert all(b >= a - 1e-6 for a, b in zip(socs, socs[1:]))
     assert abs(L.tb_soc_from_ocv(25.0, fw_ocv(L, 0.5)) - 50.0) < 0.1
@@ -177,7 +177,6 @@ def test_tc_soh_05_low_anchor_cleared_after_high_region(L):
     assert cy.get(G_C) == pytest.approx(c_before)
 
 
-@xfail_bug("BUG-02", "SOC(OCV) table interpolates a descending axis: wrong SOC in the low region")
 def test_tc_soh_06_capacity_learned_with_real_cell_ocv(L):
     """TC-SOH-06: as TC-SOH-01, but the cells show their physical OCV (pack model). After 6 cycles the
     SOH must be 0.70 +/- 0.02."""

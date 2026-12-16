@@ -13,16 +13,17 @@
 #define LUT_PROGMEM
 #endif
 
+// All axes must be sorted ascending: Map2D/Map3D interpolate only ascending axes (BUG-02).
 static const float kCurrentLimitTemps[18] LUT_PROGMEM = {
-  60, 50, 40, 35, 30, 25, 20, 15, 10, 5, 0, -5, -10, -15, -20, -25, -30, -40
+  -40, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 50, 60
 };
 
 static const float kChargeCurrentLimitPeak[18] LUT_PROGMEM = {
-  270, 270, 270, 270, 270, 270, 270, 270, 270, 270, 237, 185, 125, 62, 33, 22, 10, 1
+  1, 10, 22, 33, 62, 125, 185, 237, 270, 270, 270, 270, 270, 270, 270, 270, 270, 270
 };
 
 static const float kChargeCurrentLimitContinuous[18] LUT_PROGMEM = {
-  107, 107, 96, 84, 73, 61, 51, 41, 32, 24, 18, 12, 7.2, 4.3, 2.7, 1.7, 1.0, 0.4
+  0.4, 1.0, 1.7, 2.7, 4.3, 7.2, 12, 18, 24, 32, 41, 51, 61, 73, 84, 96, 107, 107
 };
 
 static const float kDischargeCurrentLimitPeak[18] LUT_PROGMEM = {
@@ -30,7 +31,7 @@ static const float kDischargeCurrentLimitPeak[18] LUT_PROGMEM = {
 };
 
 static const float kDischargeCurrentLimitContinuous[18] LUT_PROGMEM = {
-  223, 223, 223, 210, 196, 180, 166, 153, 136, 124, 108, 93, 77, 74, 62, 57, 46, 33
+  33, 46, 57, 62, 74, 77, 93, 108, 124, 136, 153, 166, 180, 196, 210, 223, 223, 223
 };
 
 inline float chargePeakCurrentLimit(float temperature) {

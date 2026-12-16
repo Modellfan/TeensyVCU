@@ -22,12 +22,9 @@ def test_tc_lim_01_limits_sent_in_operation(bench):
 def test_tc_lim_02_charge_limit_table(luts, temp, expected):
     """TC-LIM-02: continuous charge limit follows the datasheet table (current_limit_lookup.h)."""
     got = luts.L.tb_charge_cont_limit(temp)
-    if abs(got - expected) > 0.5:
-        pytest.xfail(f"BUG-02: table axis descending, lookup returns {got} A instead of {expected} A at {temp} degC")
-    assert abs(got - expected) <= 0.5
+    assert abs(got - expected) <= 0.5, f"{got} A instead of {expected} A at {temp} degC"
 
 
-@xfail_bug("BUG-02", "charge limit not derated at low temperature (descending LUT axis)")
 def test_tc_lim_03_cold_pack_charge_derating(bench):
     """TC-LIM-03: at -20 degC the internal continuous charge limit is <= 3 A."""
     bench.nodes["pack"].set_temp(-20.0)
