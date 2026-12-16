@@ -8,7 +8,8 @@ also corrected outside the low region when OCV and count disagree by more than 5
 is updated once per cycle with `alpha_C = 0.25` (BUG-24); `b_frac = 1.5` and
 `b_step_max_frac = 0.01` (the earlier values 0.10 / 0.001 do not fit the rebase scheme: after a
 store `b = -C * SOC`, so |b| <= 0.1 C would cap the SOC at 10 %). OCV valid after 60 s with
-|I| < 10 A (BMS-DEC-007). The first version of this pseudocode (state decisions and low anchor
+|I| < 10 A (BMS-DEC-007) and only with settled cell voltages; right after start-up a settled
+voltage counts after 30 s (BMS-DEC-011). The first version of this pseudocode (state decisions and low anchor
 on `soc_cc`, EMA every second) is in git history.
 
 ```text
@@ -53,7 +54,9 @@ bool  was_above_high_set       # persistent cycle-state flag
 float q_as                     # integrated charge [As] (from shunt)
 float b_as                     # runtime offset: q at SOC=0 [As]
 float q_low_as                 # runtime low anchor charge [As]
-bool  ocv_valid                # |I| < 10 A for > 60 s
+bool  ocv_valid                # |I| < 10 A for >= 60 s (>= 30 s in the start-up rest) and the
+                               # cell voltages settled: mean of the newest 5 vs. the oldest 5
+                               # samples of a 30 s window differ by <= 2 mV (lowest and highest cell)
 bool  mid_correction_active    # b correction outside the low region running
 float soc_ocv                  # OCV -> SOC (0..1)
 float soc_cc                   # SOC from CC using b_as, C_as
@@ -135,8 +138,8 @@ papers, patents and open-source BMS documentation; no OEM production data was fo
 | Topic | Literature | This BMS | Assessment |
 |---|---|---|---|
 | SOC method | Coulomb counting with OCV correction after rest is the common industrial baseline; foxBMS offers coulomb counting, Libre Solar uses coulomb counting with table calibration. Model-based filters (EKF) are the more advanced option and also correct under load, but need a cell model with parameters over temperature and ageing. | Coulomb counting + OCV correction (offset `b`) | Matches the baseline; below EKF level. |
-| Rest time for a valid OCV | No common value; NMC needs about 1–3 h for a near-equilibrium OCV; a dV/dt criterion is recommended instead of a fixed time. Hysteresis shifts the OCV with charge/discharge history. | 60 s with \|I\| < 10 A (BMS-DEC-007); damped by the 5 % gate and γ = 0.05 | Pragmatic compromise; residual relaxation error. Low-current AC charging (< 10 A) counts as rest (owner decision: kept). |
-| Capacity / SOH | Two rest points plus the charge counted between them is a published method (patent US 10371753); the time between the two points should be limited to limit current-offset drift. | Low anchor ≤ 20 %, high anchor ≥ 80 %, once per cycle, α = 0.25 (BMS-DEC-008) | Matches; anchor age not limited yet (Q-35). |
+| Rest time for a valid OCV | No common value; NMC needs about 1–3 h for a near-equilibrium OCV; a dV/dt criterion is recommended instead of a fixed time. Hysteresis shifts the OCV with charge/discharge history. | 60 s with \|I\| < 10 A plus a dV/dt check (≤ 2 mV per 30 s); after start-up a settled voltage counts after 30 s (BMS-DEC-007, -011); damped by the 5 % gate and γ = 0.05 | dV/dt as recommended; still no hysteresis model. Low-current AC charging (< 10 A) counts as rest when the voltage is steady (owner decision: kept). |
+| Capacity / SOH | Two rest points plus the charge counted between them is a published method (patent US 10371753); the time between the two points should be limited to limit current-offset drift. | Low anchor ≤ 20 %, high anchor ≥ 80 %, once per cycle, α = 0.25 (BMS-DEC-008) | Matches; anchor age deliberately not limited (owner decision, Q-35). |
 | OCV table | The OCV–SOC relation changes with temperature and ageing; a fixed table becomes less accurate over life. | Fixed table, temperature-dependent (BUG-02 fixed) | Ageing not modelled. |
 
 Sources:

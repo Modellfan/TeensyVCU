@@ -78,6 +78,9 @@ void CoulombCounting::initialise(float b_as,
     ocv_rest_timer_ = 0.0f;
     mid_correction_active_ = false;
     last_as_rebase_count_ = param::as_rebase_count;
+    v_ring_count_ = 0;
+    v_ring_head_ = 0;
+    startup_rest_ = true;
 
     if (C_as_ > 0.0f)
     {
@@ -184,17 +187,29 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
         soc_cc_ = 0.0f;
     }
 
-    // OCV validity based on rest time.
+    // OCV validity: rest time and settled cell voltages (BMS-DEC-007, BMS-DEC-011).
     if (std::fabs(param::current) < CC_REST_THRESHOLD_A)
     {
         ocv_rest_timer_ += dt_s;
+        v_min_ring_[v_ring_head_] = v_min;
+        v_max_ring_[v_ring_head_] = v_max;
+        v_ring_head_ = (v_ring_head_ + 1) % kVoltRing;
+        if (v_ring_count_ < kVoltRing)
+        {
+            v_ring_count_++;
+        }
     }
     else
     {
         ocv_rest_timer_ = 0.0f;
+        v_ring_count_ = 0;
+        startup_rest_ = false;
     }
 
-    ocv_valid_ = (ocv_rest_timer_ > CC_REST_TIME_MIN_S);
+    // After start-up a settled voltage over the first window means a long rest while the BMS
+    // was off; later the full rest time is needed as well.
+    const float rest_needed = startup_rest_ ? CC_STARTUP_REST_TIME_S : CC_REST_TIME_MIN_S;
+    ocv_valid_ = (ocv_rest_timer_ >= rest_needed) && voltage_settled_();
     if (ocv_valid_)
     {
         const float soc_hi = SOC_FROM_OCV_TEMP(avg_temp_c, v_max) / 100.0f;
@@ -327,6 +342,28 @@ void CoulombCounting::update(float v_min, float v_max, float avg_temp_c)
     }
 
     publish_params_();
+}
+
+bool CoulombCounting::voltage_settled_() const
+{
+    if (v_ring_count_ < kVoltRing)
+    {
+        return false; // window not full yet
+    }
+    // v_ring_head_ points to the oldest sample when the ring is full
+    float old_min = 0.0f, old_max = 0.0f, new_min = 0.0f, new_max = 0.0f;
+    for (int k = 0; k < CC_OCV_STABLE_AVG; ++k)
+    {
+        const int io = (v_ring_head_ + k) % kVoltRing;
+        const int in = (v_ring_head_ + kVoltRing - 1 - k) % kVoltRing;
+        old_min += v_min_ring_[io];
+        old_max += v_max_ring_[io];
+        new_min += v_min_ring_[in];
+        new_max += v_max_ring_[in];
+    }
+    const float n = static_cast<float>(CC_OCV_STABLE_AVG);
+    return (std::fabs(new_min - old_min) / n <= CC_OCV_STABLE_MAX_DV) &&
+           (std::fabs(new_max - old_max) / n <= CC_OCV_STABLE_MAX_DV);
 }
 
 void CoulombCounting::publish_params_()

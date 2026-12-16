@@ -241,9 +241,11 @@ def test_tc_soc_10_anchor_after_discharge_with_relaxation(L):
 
 
 def test_tc_soc_11_ocv_needs_60s_rest(L):
-    """TC-SOC-11 (BMS-REQ-017, BMS-DEC-007): the OCV is not used before 60 s with |I| < 10 A, and is used
-    after 60 s. A current of 9 A counts as rest, 11 A restarts the timer."""
+    """TC-SOC-11 (BMS-REQ-017, BMS-DEC-007): after the start-up phase the OCV is not used before 60 s with
+    |I| < 10 A, and is used after 60 s. A current of 9 A counts as rest, 11 A restarts the timer."""
     cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.15, soc_est=0.19)
+    cy.step(0.0)
+    cy.step(11.0)  # current after start-up: the start-up rule (TC-SOC-14) no longer applies
     for _ in range(55):
         cy.step(0.0)
     assert cy.get(G_OCVV) == 0 and abs(cy.get(G_SOC) - 0.19) < 1e-4
@@ -255,6 +257,35 @@ def test_tc_soc_11_ocv_needs_60s_rest(L):
         cy.step(0.0)
     assert cy.get(G_OCVV) == 1
     assert cy.get(G_SOC) < 0.19
+
+
+def test_tc_soc_14_startup_rest_counts_after_30s(L):
+    """TC-SOC-14 (BMS-REQ-017, BMS-DEC-011): right after start-up with a settled voltage (long rest while
+    the BMS was off) the OCV counts after 30 s instead of 60 s."""
+    cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.15, soc_est=0.19)
+    cy.rest(25)
+    assert cy.get(G_OCVV) == 0
+    cy.rest(10)  # 35 s after start-up
+    assert cy.get(G_OCVV) == 1
+    assert cy.get(G_SOC) < 0.19
+
+
+def test_tc_soc_15_relaxing_voltage_is_not_an_ocv(L):
+    """TC-SOC-15 (BMS-REQ-017, BMS-DEC-011): after a 100 A discharge the cell voltage still relaxes
+    (pack model RC, tau 20 s). After 60 s of rest it still changes by > 2 mV per 30 s, so the OCV is not
+    valid yet; it becomes valid once the voltage has settled (~90 s). The same check stops a short stop
+    after a BMS restart from counting as a long rest."""
+    cy = Cycle(L, 0.85 * C_RATED, C_PERSIST_DEFAULT, 0.40, rc=True)
+    cy.discharge_to(0.30)
+    cy.rest(62)
+    assert cy.get(G_OCVV) == 0
+    cy.rest(58)  # 120 s
+    assert cy.get(G_OCVV) == 1
+    # BMS restart during a short stop: the voltage is still relaxing after the next discharge
+    cy.discharge_to(0.25)
+    L.tb_cc_init(cy.get(G_B), cy.get(G_C), cy.get(G_SOH), 0, 0.0, 0.0, 0, cy.q)
+    cy.rest(35)
+    assert cy.get(G_OCVV) == 0
 
 
 def test_tc_soc_12_small_mid_deviation_left_alone(L):

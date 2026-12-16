@@ -159,10 +159,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-017 – State of charge
 - **Type:** functional · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must estimate the SOC by coulomb counting with OCV correction after rest. Rest means |I| < 10 A continuously for > 60 s, in every vehicle state in which the BMS runs (BMS-DEC-007). Without valid stored data, the SOC must be initialised from OCV after the first rest. The SOC must stay consistent across BMS resets independent of the shunt (Q-18).
-- **Acceptance:** OCV not used before 60 s of rest, used after 60 s (TC-SOC-11); coulomb counting error ≤ 5 % of the counted charge; fresh start at true 60 % → SOC 55…65 % after 60 s rest; BMS-only reset → SOC change < 0.5 %.
+- **Requirement:** The BMS must estimate the SOC by coulomb counting with OCV correction after rest. Rest means |I| < 10 A continuously for ≥ 60 s, in every vehicle state in which the BMS runs (BMS-DEC-007), with settled cell voltages (≤ 2 mV change per 30 s); right after start-up a settled voltage counts after 30 s (BMS-DEC-011). Without valid stored data, the SOC must be initialised from OCV after the first rest. The SOC must stay consistent across BMS resets independent of the shunt (Q-18).
+- **Acceptance:** OCV not used before 60 s of rest, used after 60 s (TC-SOC-11); after start-up with a settled voltage used after 30 s (TC-SOC-14); a voltage still relaxing after a load is not used (TC-SOC-15); coulomb counting error ≤ 5 % of the counted charge; fresh start at true 60 % → SOC 55…65 % after 60 s rest; BMS-only reset → SOC change < 0.5 %.
 - **Implementation:** counting yes; OCV correction in the low region and, elsewhere, when OCV and count differ by > 5 % (BUG-07 fixed on `sil/soc-soh`, BMS-DEC-008); OCV table evaluation fixed on `sil/soc-soh` (BUG-02); reset jump (BUG-37). Since the WIP commit the counter follows the shunt counter during a shunt fault and resumes after recovery; a shunt restart (counter jump) is not integrated and drops the SOH low anchor (BUG-39, fixed on `sil/soc-soh`).
-- **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-SOC-01, -02, -03 passed; U TC-SOC-06…-12, TC-LUT-03/-04 passed; SIL TC-SOC-05 passed after the BUG-02 fix; SIL TC-SOC-13 (shunt restart) passed; TC-SOC-04 fails (xfail BUG-37).
+- **Evidence (2026-12-16, branch `sil/soc-soh`):** SIL TC-SOC-01, -02, -03 passed; U TC-SOC-06…-12, -14, -15, TC-LUT-03/-04 passed; SIL TC-SOC-05 passed after the BUG-02 fix; SIL TC-SOC-13 (shunt restart) passed; TC-SOC-04 fails (xfail BUG-37).
 
 ### BMS-REQ-018 – State of health / capacity learning
 - **Type:** functional · **Priority:** should · **Status:** draft

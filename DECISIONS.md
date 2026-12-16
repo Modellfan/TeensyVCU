@@ -57,6 +57,13 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** the full chain of `BMS Calculation.md` with the RMS/EMA limiter (`Operating Current Limiter.tex`) and the dynamic voltage limit from R0 (more parameters still open); sending peak limits (no thermal limit over time without the RMS limiter); limp home only with valid cell data, or no limp home (safer, but no limp-home drive without cell data).
 - **Consequences:** the VCU gets usable limits for the first time, right after start-up. The VCU may always draw 50 A discharge, also with empty cells (2.7 V), above 60 °C or without cell data (owner accepts this risk). Peak power is limited to the continuous value until the RMS limiter exists. Sentinel values of the pack helpers can no longer reach the table.
 
+## BMS-DEC-011 – OCV only from settled voltages; start-up rest
+- **Status:** accepted (owner, 2026-12-16; result of the state-of-the-art comparison, `documentation/Enhanced_Coulomb_Counting.md`)
+- **Requirements:** BMS-REQ-017, -018
+- **Decision:** in addition to BMS-DEC-007 the OCV counts only when the cell voltages have settled: the mean of the newest 5 and of the oldest 5 samples of a 30 s window (lowest and highest cell, 1 Hz) differ by ≤ 2 mV. Right after start-up, as long as no current ≥ 10 A has flowed, a settled voltage over the first 30 s means a long rest while the BMS was off, and the OCV counts after 30 s instead of 60 s. Not done: an age limit for the low anchor (Q-35, owner: not wanted) and separate OCV tables for charge and discharge (no measured data).
+- **Alternatives:** start-up rest from the Teensy RTC (needs a coin cell at VBAT; off-time known exactly); a longer fixed rest time (fewer corrections).
+- **Consequences:** a relaxing voltage after a load (model: ~90 s after 100 A) no longer gives a wrong anchor; a BMS restart during a short stop is not taken for a long rest if the voltage still moves. With CMU noise above ~2 mV the OCV would never count: check the noise on the vehicle before relying on it.
+
 ## BMS-DEC-010 – The BMS never opens the contactors on its own because of a fault
 - **Status:** accepted (owner, 2026-12-16; resolves Q-09, the contactor part of Q-10 and Q-14)
 - **Requirements:** BMS-REQ-009, -011, -014, -016

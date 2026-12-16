@@ -155,7 +155,7 @@ or cycle counter over serial) to calibrate the CET factor of the Task timing vie
 
 ---
 
-**Q-35 Age of the SOH low anchor.** The low anchor (rest ≤ 20 %) has no maximum age. Between
+**Q-35 Age of the SOH low anchor.** *Decided 2026-12-16: no age limit (owner).* The low anchor (rest ≤ 20 %) has no maximum age. Between
 the low and the high anchor shunt offset and balancing current (not seen by the shunt) add up;
 a published method limits the time between the two rest points. Drop the anchor after e.g. 7 days?
 
