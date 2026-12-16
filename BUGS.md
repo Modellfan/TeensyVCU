@@ -58,6 +58,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-35 | low | Code_Reference.md and other documentation are outdated | review | [#119](https://github.com/Modellfan/TeensyVCU/issues/119) |
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
 | BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
+| BUG-38 | high | Contactor telemetry overlaps OpenInverter SDO node 1; fixed, owner approved 2026-12-16 | SIL TC-CAN-08 (see dated entry below) | [#124](https://github.com/Modellfan/TeensyVCU/issues/124) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -139,6 +140,14 @@ behaviour; **low** = cosmetic, robustness or maintainability; **info** = note.
 ---
 
 ## High
+
+### BUG-38 – Contactor telemetry overlaps OpenInverter SDO (issue #124)
+- **Added:** 2026-12-16; this entry is separate from the historical 2026-11-09 review above.
+- **Where:** `src/settings.h`, `BMS::send_contactor_telemetry_message()`; OpenInverter `libopeninv/src/cansdo.cpp` routes `0x600 + nodeId` to `ProcessSDO`.
+- **Reproduction:** TC-CAN-08 failed on the original sender because actual BMS frames used `0x601`, inside the SDO request range (2026-12-16). Successful parameter writes from this payload have not been established.
+- **Fix:** Move the telemetry identifier as specified in `CAN_Message_Packing.md` / BMS-DEC-007; preserve the 8-byte payload and 100-ms cycle, with no legacy duplicate. Add the previously missing diagnostic frame to the Zombie-Slave DBC and its esp32VCU copy. Preserve Zombie-Slave's SDO filters; no supplementary telemetry parser exists there.
+- **Evidence after fix (2026-12-16):** TC-CAN-08: 4 passed (OPEN, CLOSED, loaded, supply loss); Teensy 4.1 PlatformIO build passed. Both DBCs loaded with cantools in strict mode; five reference payloads decoded and re-encoded correctly, and all pre-existing message definitions stayed unchanged.
+- **Status:** fixed, owner reviewed and approved 2026-12-16. No hardware evidence or deployment; overall SIL result is recorded in TESTPLAN.md separately.
 
 ### BUG-06 – Contactors can stay closed forever while current > 2 A
 - **Where:** `contactor_manager.cpp:185` `if (canOpenPositiveContactor())`, `:545-548`

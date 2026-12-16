@@ -75,7 +75,15 @@ Notes:
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
 
-## Extra section: explicit contactor telemetry mirrored from serial console (`BMS_CONTACTOR_TELEMETRY`, 0x601, 10 Hz)
+## Extra section: explicit contactor telemetry mirrored from serial console (`BMS_CONTACTOR_TELEMETRY`, 0x41F, 10 Hz)
+
+Standard 11-bit CAN identifier, DLC 8, period 100 ms. This replaces the old
+`0x601` identifier (issue #124, BMS-DEC-007), which overlaps the OpenInverter SDO
+request for node 1. Payload and cycle remain unchanged; the BMS does not send a
+compatibility copy on `0x601`. SDO filters on other ECUs must retain their SDO IDs.
+Diagnostic receivers must use `0x41F`; historical `0x601` logs need the old mapping.
+The Zombie-Slave DBC and its esp32VCU copy describe this supplementary frame;
+the existing Zombie-Slave BMS parser still consumes only `0x41A` through `0x41E`.
 
 This message explicitly publishes the same contactor values printed by serial console command `s` (`print_contactor_status()`):
 - Manager state

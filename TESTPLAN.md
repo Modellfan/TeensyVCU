@@ -33,7 +33,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-009 | TC-CON-05 welded, TC-CON-06 fails to close, TC-CON-07 negative lost, TC-CON-08 supply, TC-CON-15 DTC accumulation, TC-CON-16 precharge relay | S | 5 passed; TC-CON-15 xfail (BUG-16) |
 | BMS-REQ-010 | TC-CON-01 command latency | S | passed |
 | BMS-REQ-011 | TC-VCU-01 CRC, TC-VCU-02 timeout flag, TC-VCU-03 range, TC-FLT-01 reaction | S | 2 passed; 2 xfail (BUG-20, BUG-04) |
-| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
+| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks, TC-CAN-08 contactor telemetry outside SDO (added 2026-12-16; result below) | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
 | BMS-REQ-013 | TC-LIM-01 limits sent, TC-LIM-02 table (5 points), TC-LIM-03 cold derating, TC-LIM-04 voltage derating | U/S | TC-LIM-04 passed; others xfail (BUG-01, -02) |
 | BMS-REQ-014 | TC-PROT-01 over-voltage, TC-PROT-02 under-voltage | S | xfail (BUG-03) |
 | BMS-REQ-015 | TC-PROT-03 over-temperature | S | xfail (BUG-03) |
@@ -52,6 +52,16 @@ Bench tests (`xil/xilbench/tests`, `xil/teensy_bms/tests/test_xil_paths.py`): fr
 The dashboard's **Tests** tab runs the same suite (grouped by the table below) and can replay single tests live.
 
 ## 3. Run
+
+Issue #124 adds **TC-CAN-08** (`xil/teensy_bms/tests/test_contactor_telemetry.py`)
+to BMS-REQ-012: real firmware transmission on the dedicated contactor telemetry ID,
+standard frame/DLC, 100-ms cycle, exact state/DTC/flag payloads in OPEN, CLOSED,
+loaded operation and supply-loss fault; no BMS traffic in either SDO identifier range,
+including startup and transitions. This is separate from the 2026-11-09 results above.
+
+2026-12-16 (#124): the targeted TC-CAN-08 run passed all 4 cases; the Teensy 4.1
+PlatformIO build passed. The full SIL run was stopped at the owner's request;
+there is no completed full-suite result for this change. No hardware was exercised.
 
 ```powershell
 python -m pytest xil -q                 # everything (~6 min)

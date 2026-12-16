@@ -42,6 +42,14 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Decision:** BMS drives precharge and positive coils (active HIGH) and reads all auxiliary contacts (active LOW); the negative contactor and the coil supply are only monitored. Precharge strategy selectable (timed 2 s / voltage match) and persisted; default timed.
 - **Consequences:** the BMS cannot isolate the pack completely on its own; with the negative contactor open at start-up the contactor manager faults (latched, BUG-18).
 
+## BMS-DEC-007 – Move contactor telemetry out of the SDO identifier range
+- **Status:** accepted (owner reviewed and approved, 2026-12-16)
+- **Requirements:** BMS-REQ-012; BUG-38 / GitHub #124.
+- **Context:** The former contactor telemetry identifier overlaps OpenInverter's SDO request for node 1. Local `libopeninv/src/cansdo.cpp` routes that identifier to `ProcessSDO`; this proves conflicting routing, not that a telemetry payload successfully writes a parameter.
+- **Decision:** Use the next identifier in the BMS status block, as specified in `CAN_Message_Packing.md`. Retain payload and period and send no old-ID compatibility copy. The local TeensyVCU, Zombie-Slave, esp32VCU and libopeninv sources showed no competing sender on the selected identifier; this is not a complete vehicle-bus allocation audit.
+- **Alternatives:** Changing the SDO node ID would move the conflict and require device configuration changes. Disabling SDO filters would break diagnostics and would not remove the BMS's conflicting transmission.
+- **Consequences:** Update diagnostic DBCs/receivers together with the sender. Zombie-Slave's SDO registrations remain unchanged; its BMS parser has no consumer for the supplementary telemetry, so adding an unused hardware filter or new control behaviour is unnecessary. Actual vehicle reception remains to be checked.
+
 ## Test infrastructure
 
 ## XIL-DEC-001 – SIL by compiling the unchanged firmware for the PC

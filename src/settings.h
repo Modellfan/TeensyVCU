@@ -76,7 +76,8 @@
 #define BMS_MSG_LIMITS 0x41C
 #define BMS_MSG_SOC 0x41D
 #define BMS_MSG_HMI 0x41E
-#define BMS_MSG_CONTACTOR_TELEMETRY 0x601
+// Keep BMS telemetry outside OpenInverter SDO request/reply identifiers.
+#define BMS_MSG_CONTACTOR_TELEMETRY 0x41F
 #define BMS_VCU_TIMEOUT 300
 
 #define BMS_ENERGY_AVG_WINDOW_SEC 60.0f

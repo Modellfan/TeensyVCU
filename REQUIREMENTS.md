@@ -124,6 +124,9 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Acceptance:** 2 s trace: cycle times ± 10 %, all CRCs valid, counters continuous; pack voltage = sum of cells ± 0.5 V; with all CMUs silent no temperature > 127 °C or cell voltage > max.
 - **Implementation:** content/CRC/counter yes; sign (BUG-08), cycle of 0x41D/0x41E (BUG-21) and sentinel values (BUG-12) deviate.
 - **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04, TC-CAN-05 fail.
+- **Issue #124 extension (implemented, owner reviewed and approved 2026-12-16):** Supplementary contactor telemetry must use the dedicated identifier and unchanged payload defined in `CAN_Message_Packing.md`, outside OpenInverter SDO request/reply identifiers. No copy may be sent on the old SDO-conflicting identifier.
+- **Additional acceptance:** From boot through OPEN, CLOSED, loaded operation and coil-supply fault, telemetry is standard Classical CAN, DLC 8, every 100 ms ± 10 ms; states, DTCs and flags retain their documented encoding. No BMS-originated frame uses the SDO ranges 0x580–0x5FF or 0x600–0x67F. Test: TC-CAN-08. Overall requirement remains draft; vehicle integration is not verified.
+- **Issue #124 evidence (2026-12-16):** `python -m pytest xil/teensy_bms/tests/test_contactor_telemetry.py -q --tb=short`: 4 passed. Target build `platformio run -e teensy41`: passed. Hardware reception not tested.
 
 ### Limits and protection
 
