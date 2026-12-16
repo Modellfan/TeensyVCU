@@ -75,32 +75,31 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 ### BMS-REQ-006 – DC-link voltage comparison (HV monitor)
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must provide the information "DC link precharged" = |U1 − U2| ≤ 5 V (code), based on valid, fresh U1/U2 values. A missing measurement makes the information invalid but must not block the function permanently.
-- **Acceptance:** start-up with any order of the first shunt frames → HV monitor OPERATING within 1 s; U1 < 10 V because the negative contactor is open → information invalid, recovers when the contactor closes.
+- **Acceptance:** start-up with any order of the first shunt frames → HV monitor OPERATING within 1 s; U1 < 10 V because the negative contactor is open → information invalid, recovers when the contactor closes. An open negative contactor without HV demand is normal and must not latch a fault (owner decision #127, 2026-12-16).
 - **Implementation:** latches FAULT (BUG-09).
 - **Evidence:** SIL TC-CON-11 passed (normal case); TC-FLT-08 fails.
 
 ### Contactors
 
 ### BMS-REQ-007 – Closing sequence with precharge
-- **Type:** functional / safety · **Priority:** must · **Status:** draft
-- **Requirement:** On a close request the BMS must first close the precharge contactor and close the positive contactor only when the DC link is precharged (|U1 − U2| ≤ 5 V). If precharge is not reached within 2 s (code), it must abort with a fault and leave the positive contactor open. A close request is only executed when the BMS is OPERATING and no fault is present (Q-10).
-- **Acceptance:** normal: the positive contactor closes only when the DC link has reached ≥ 95 % of the pack voltage (proposal, Q-13), at the latest 2 s after the precharge contactor; DC-link short: positive never closes, fault `MATCH_TIMEOUT`.
-- **Implementation:** strategy VOLTAGE_MATCH fulfils it; default strategy TIMED_DELAY closes after 2 s without check (BUG-17). Close requests are executed also in INIT/FAULT states of the BMS.
-- **Evidence:** SIL TC-CON-01, TC-CON-11, TC-CON-13 passed; TC-CON-12 fails with TIMED_DELAY.
-- **Open:** Q-13 default strategy, precharge relay after closing.
+- **Type:** functional / safety · **Priority:** must · **Status:** draft (strategy/relay policy confirmed in #127)
+- **Requirement:** Close precharge before positive. Retain the selectable, persistent TIMED_DELAY and VOLTAGE_MATCH strategies; only VOLTAGE_MATCH requires the configured U1/U2 voltage criterion and match timeout. The precharge contactor stays closed during normal HV operation (owner decision 2026-12-16). Proposed close-readiness gates remain subject to the startup decision in BMS-REQ-022.
+- **Acceptance:** TIMED_DELAY uses its configured delay; VOLTAGE_MATCH closes positive only after voltage match and faults on match timeout. Both keep precharge closed while positive is closed. No default-strategy change is authorised by #127.
+- **Implementation/evidence:** existing selectable strategies and relay retention; historical TC-CON-01/-11/-13/-16 cover parts. TC-CON-12 expects a voltage check in timed mode and needs reassessment against this policy; no new run.
+- **Open:** Q-13 real precharge parameters and consequences of timed precharge without a voltage check (#101).
 
 ### BMS-REQ-008 – Opening sequence
-- **Type:** functional / safety · **Priority:** must · **Status:** draft
-- **Requirement:** On an open request the BMS opens the positive contactor only when |I| ≤ 2 A (persistent parameter, code), then the precharge contactor 2 s later (code). If the current does not fall below the limit within T_open (Q-11), the BMS must reach a safe state (to be defined) and report it.
-- **Acceptance:** at 20 kW load the positive stays closed; after the load is gone it opens within 0.2 s, the precharge 2 s later; with a persisting load the defined reaction occurs after T_open.
-- **Implementation:** first part yes; no T_open and frozen current after shunt fault (BUG-06).
-- **Evidence:** SIL TC-CON-02, TC-CON-03 passed; TC-CON-04, TC-FLT-04 fail.
+- **Type:** functional / safety · **Priority:** must · **Status:** draft (owner confirmed no-forced-opening policy in #127)
+- **Requirement:** On an open request, wait until measured |I| is within the configured opening limit (default 2 A), then open positive and precharge in the existing sequence (precharge 2 s later). No elapsed timeout may force opening under load (owner decision 2026-12-16).
+- **Acceptance:** An open request with persistent current above the limit leaves positive closed, regardless of wait duration. Once current is within the limit, positive opens within 0.2 s, precharge 2 s later.
+- **Implementation:** current gate exists. Handling an invalid/frozen current after shunt failure remains open (#90); no forced-opening timeout is required.
+- **Evidence:** historical TC-CON-02/-03 cover the normal gate/sequence. TC-CON-04's forced-opening oracle conflicts with the confirmed policy and needs revision; TC-FLT-04 needs a current-validity decision. No new run.
 
 ### BMS-REQ-009 – Contactor supervision
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must supervise the auxiliary contacts of the precharge and positive contactors, the negative contactor input and the coil supply input. It must detect: contactor closed at start-up, unexpected open/close, not closed within 1 s, not opened within 1 s (welded), coil supply missing, negative contactor open. Detected faults switch both coils off and are all reported (not only the last one). Feedback changes are debounced (100 ms, code).
-- **Acceptance:** each fault injected (welded, fails to close, aux contact stuck, supply lost, negative open) → manager FAULT with the matching DTC within 1.2 s, coils off; two simultaneous causes → both bits set.
-- **Implementation:** detection yes; DTC overwritten (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
+- **Requirement:** The BMS must supervise the auxiliary contacts of the precharge and positive contactors, the negative contactor input and the coil supply input. It must detect: contactor closed at start-up, unexpected open/close, not closed within 1 s, not opened within 1 s (welded), coil supply missing and unexpected negative-contactor loss during HV demand. Negative open without HV demand is normal (STANDBY/ERROR/SLEEP), must not latch a fault, and must permit a subsequent start. Report all fault causes (not only the last one); reaction is fault-specific per BMS-REQ-016, not a blanket coils-off rule. Feedback changes are debounced (100 ms, code).
+- **Acceptance:** Unexpected faults are reported with matching DTCs within 1.2 s; simultaneous causes retain both bits. Boot with negative feedback open and no HV demand must not latch a fault, and a subsequent start must remain possible. Fault reactions during HV demand require the individual fault decision; historical coils-off behaviour is not blanket approval.
+- **Implementation:** negative-open handling is currently unconditional and violates the normal-open policy (#102). DTC overwritten (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
 - **Evidence:** SIL TC-CON-05/-06/-07/-08 passed; TC-CON-15 fails.
 
 ### BMS-REQ-010 – Source of contactor commands
@@ -113,8 +112,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-011 – Reception of the VCU command
 - **Type:** interface / safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must accept 0x437 only with DLC 8, valid CRC and a VehicleOperatingMode within the defined range (−1…9). If no valid frame arrives for 300 ms (code), the BMS must flag a VCU timeout **and** react as defined in Q-09 (e.g. open the contactors when the current is low).
-- **Acceptance:** wrong CRC → ignored; mode 200 → ignored; VCU silent → timeout flag ≤ 400 ms and the defined reaction.
+- **Requirement:** The BMS must accept 0x437 only with DLC 8, valid CRC and a VehicleOperatingMode within the defined range (−1…9). If no valid frame arrives for 300 ms (code), the BMS must flag a VCU timeout **and** withdraw the HV close request and go to idle without hard opening under load; opening may occur only at low current (owner decision #127). The precise observable meaning of idle and current-invalid behaviour remain open in Q-09/Q-14.
+- **Acceptance:** Wrong CRC is ignored; undefined mode 200 is ignored. VCU silence sets timeout within 400 ms. While current exceeds the opening limit, contactors remain closed; when it is within the limit the opening request is executed. No forced-opening timer. Exact idle semantics remain open.
 - **Implementation:** CRC and DLC yes; range check missing (BUG-20); no reaction to timeout (BUG-04).
 - **Evidence:** SIL TC-VCU-01, TC-VCU-02 passed; TC-VCU-03, TC-FLT-01 fail.
 
@@ -155,9 +154,9 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-016 – Fault reaction and safe state
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** For every fault the BMS must define and execute a reaction (Q-10): limits, contactor state (open immediately / when current is low / after timeout), and recovery (automatic, by VCU command, power cycle; Q-12). Loss of cell data or current measurement must never allow more current than without the fault.
-- **Acceptance:** all CMUs silent while closed and no current → contactors open within the defined time; fault table reviewed and each line covered by a SIL test.
-- **Implementation:** BMS FAULT only sets limp-home limits (50 A / 0 A) and keeps the contactors (BUG-05); all faults latched (BUG-18).
+- **Requirement:** For every fault the BMS must define and execute a reaction (Q-10): limits, contactor state (open immediately / when current is low / after timeout), and recovery (automatic, by VCU command, power cycle; Q-12). Retain the existing limp-home limits of 50 A discharge / 0 A charge on BMS FAULT (owner decision #127). Fault-specific recovery and exceptions remain to be decided individually; this does not approve hard opening under load.
+- **Acceptance:** BMS FAULT advertises the confirmed limp-home limits. Fault-specific reactions/recovery must be checked against an agreed table; no blanket opening reaction is approved for CMU/shunt faults. No timer may force opening under load.
+- **Implementation:** BMS FAULT currently retains contactors and advertises 50 A / 0 A; these values are intended. Missing enforcement remains #89, and recovery needs per-fault review (#102). Historical BUG-05/-18 descriptions are not a confirmed universal fault table.
 - **Evidence:** SIL TC-FLT-03 (characterisation) passed; TC-FLT-02, TC-CON-10 fail.
 
 ### State of charge and health
@@ -203,10 +202,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-022 – Start-up
 - **Type:** functional · **Priority:** must · **Status:** draft
-- **Requirement:** After power-on the BMS must keep the contactors open, send its status messages within 500 ms and reach OPERATING within 2 s when all devices are present (both times are proposals, not specified anywhere yet). A BMS reset while the contactors are closed must not lead to a latched fault.
-- **Acceptance:** SIL and bench: first 0x41A ≤ 500 ms; OPERATING ≤ 2 s; reset while closed → OPERATING again, re-closes on request.
-- **Implementation:** yes (with the modelled 300 ms Teensy boot delay).
-- **Evidence:** SIL TC-SYS-01, TC-CON-17 passed. Not measured on hardware.
+- **Requirement:** After power-on the BMS must keep the contactors open, send its status messages within 500 ms and reach OPERATING within 2 s when all devices are present (both times are proposals, not specified anywhere yet). An open negative contactor without HV demand must not latch a fault. Wake/power wiring, shutdown order and reset behaviour while HV is on remain open under #127/Q-03; no automatic reconnect after reset is approved here.
+- **Acceptance:** Nominal startup: first status within 500 ms and OPERATING within 2 s (both proposed times). Negative open without HV demand must not latch a fault, and later HV demand must remain possible. Reset-with-HV criteria await the reset decision.
+- **Implementation:** nominal startup exists, but unconditional negative-open faults violate the confirmed normal-open rule (#93/#102). Physical power/wake/shutdown behaviour is not established by SIL.
+- **Evidence:** historical SIL TC-SYS-01/TC-CON-17 observations only; no new run or proof of the revised/reset criteria. Not measured on hardware.
 
 ### BMS-REQ-023 – Diagnostic console
 - **Type:** diagnostics · **Priority:** should · **Status:** draft
@@ -214,11 +213,11 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Acceptance:** each command of `h` answers within 100 ms; `cs` does not cause a fault (BUG-14).
 - **Evidence:** SIL TC-XIL-02 (help), TC-CON-11 (`E 9 1`), TC-PER-01 passed; TC-FLT-10 fails.
 
-### BMS-REQ-024 – Watchdog
-- **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** A blocked main loop must be detected within 150 ms (value from the archive in `settings.h`) and lead to a reset with coils off.
-- **Implementation:** disabled (BUG-28).
-- **Evidence:** none. **Open:** Q-27.
+### BMS-REQ-024 – Watchdog policy
+- **Type:** safety · **Priority:** must · **Status:** implemented (owner policy confirmed #127, 2026-12-16; not hardware-verified)
+- **Requirement:** Keep the watchdog disabled on the current hardware: a watchdog reset would drop the contactor coils and could open under load. This supersedes the earlier draft 150-ms watchdog-reset requirement.
+- **Acceptance:** No watchdog initialisation/feed is enabled in the production setup. Re-enabling requires a new owner-reviewed decision accounting for coil behaviour under load.
+- **Evidence:** code inspection of `src/main.cpp` (2026-12-16), watchdog setup/feed remain commented out. No SIL/hardware run or approved replacement hang-detection mechanism.
 
 ### BMS-REQ-025 – Diagnose U1 versus CMU voltage sum (#122)
 - **Type:** diagnostics · **Priority:** must · **Status:** implemented (owner reviewed and approved 2026-12-16; not functionally verified)

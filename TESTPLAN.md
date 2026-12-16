@@ -53,6 +53,14 @@ The dashboard's **Tests** tab runs the same suite (grouped by the table below) a
 
 ## 3. Run
 
+2026-12-16 (#127, documentation only): owner policies supersede the forced-open,
+mandatory-voltage-match-in-timed-mode and enabled-watchdog draft expectations.
+TC-CON-04, TC-CON-09/-10/-12, TC-FLT-02/-04/-08/-09 and planned TC-WDT-01 need
+oracle review in their respective implementation issues; this change does not
+alter tests/xfails or mark firmware bugs fixed. TC-CON-16's precharge retention
+is now intended. Historical results remain historical, not verification of the
+new normal-negative-open, timeout and fault-recovery criteria. No tests run.
+
 2026-12-16 (#122): BMS-REQ-012/-025 changed to U1 pack voltage and debounced
 CMU-sum diagnostics. Pending functional cases: module loss leaves CAN voltage
 at U1; partial startup, short/extended/remote/status-bad/negative/out-of-range U1,
