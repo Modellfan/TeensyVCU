@@ -93,7 +93,7 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Requirement:** On an open request, wait until measured |I| is within the configured opening limit (default 2 A), then open positive and precharge in the existing sequence (precharge 2 s later). No elapsed timeout may force opening under load (owner decision 2026-12-16).
 - **Acceptance:** An open request with persistent current above the limit leaves positive closed, regardless of wait duration. Once current is within the limit, positive opens within 0.2 s, precharge 2 s later.
 - **Implementation:** current gate exists. Handling an invalid/frozen current after shunt failure remains open (#90); no forced-opening timeout is required.
-- **Evidence:** historical TC-CON-02/-03 cover the normal gate/sequence. TC-CON-04's forced-opening oracle conflicts with the confirmed policy and needs revision; TC-FLT-04 needs a current-validity decision. No new run.
+- **Evidence:** TC-CON-02/-03 cover the normal gate/sequence; TC-CON-04 (oracle revised to the no-forced-opening policy) passed 2026-12-17. TC-FLT-04 needs a current-validity decision. No new run.
 
 ### BMS-REQ-009 – Contactor supervision
 - **Type:** safety · **Priority:** must · **Status:** draft

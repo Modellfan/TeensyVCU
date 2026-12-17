@@ -30,13 +30,13 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 
 | ID | Severity | Topic | Evidence | Issue |
 |---|---|---|---|---|
-| BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed on `sil/soc-soh`** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
-| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed on `sil/soc-soh`** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
+| BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed (master), issue closed 2026-12-17** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
+| BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed (master), issue closed 2026-12-17** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
 | BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
-| BUG-04 | low | VCU communication loss: contactors stay closed is now required (BMS-DEC-013); remaining: balancing follows a stale vehicle state | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
-| BUG-05 | – | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
-| BUG-06 | high | Contactors can stay closed forever while current > 2 A (no timeout, frozen current after shunt fault) | SIL TC-CON-04, TC-FLT-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
-| BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed on `sil/soc-soh`** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
+| BUG-04 | – **by design** (BMS-DEC-013), issue closed 2026-12-17 | VCU communication loss: contactors stay closed is required; balancing keeps the last vehicle state (no cell bleeds outside STANDBY/CHARGE) | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
+| BUG-05 | – issue closed 2026-12-17 | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
+| BUG-06 | high | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04 (TC-CON-04 now checks the required waiting) | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
+| BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed (master), issue closed 2026-12-17** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
 | BUG-09 | high | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09 | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
 | BUG-10 | high | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
@@ -51,13 +51,13 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-19 | low | Shunt "1 s average" filter is not an average | review | [#103](https://github.com/Modellfan/TeensyVCU/issues/103) |
 | BUG-20 | medium | Vehicle state from the VCU is not range checked | SIL TC-VCU-03 | [#104](https://github.com/Modellfan/TeensyVCU/issues/104) |
 | BUG-21 | low | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
-| BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 – **fixed on `sil/soc-soh`** | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
+| BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 – **fixed (master), issue closed 2026-12-17** | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
 | BUG-23 | low | Inconsistent capacity defaults (ECC document aligned with the code on `sil/soc-soh`) | review | [#107](https://github.com/Modellfan/TeensyVCU/issues/107) |
-| BUG-24 | low | Capacity learning repeats every second with the same anchor | U TC-SOH-03 – **fixed on `sil/soc-soh`** | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
+| BUG-24 | low | Capacity learning repeats every second with the same anchor | U TC-SOH-03 – **fixed (master), issue closed 2026-12-17** | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
 | BUG-25 | low | Module "data populated" check of the total voltage is always true | review | [#109](https://github.com/Modellfan/TeensyVCU/issues/109) |
 | BUG-26 | low | Pack waits for exactly 7 operating modules (`==` instead of `>=`) | review, SIL TC-SYS-02 | [#110](https://github.com/Modellfan/TeensyVCU/issues/110) |
 | BUG-27 | low | Contactor feedback inputs are not debounced in CLOSED/OPEN | review | [#111](https://github.com/Modellfan/TeensyVCU/issues/111) |
-| BUG-28 | medium | Watchdog disabled | review | [#112](https://github.com/Modellfan/TeensyVCU/issues/112) |
+| BUG-28 | – **by design** (BMS-REQ-024), issue closed 2026-12-17 | Watchdog disabled; blocking risks remain (BUG-14) | review | [#112](https://github.com/Modellfan/TeensyVCU/issues/112) |
 | BUG-29 | low | LED pin only configured with `DEBUG` | review | [#113](https://github.com/Modellfan/TeensyVCU/issues/113) |
 | BUG-30 | low | `Map2D/Map3D::get*()` range checks are always true (`0 <= i < S`) | review | [#114](https://github.com/Modellfan/TeensyVCU/issues/114) |
 | BUG-31 | low | `pack()` in `can_packer.cpp` is undefined for negative values | review | [#115](https://github.com/Modellfan/TeensyVCU/issues/115) |
@@ -207,8 +207,9 @@ which is never written (BUG-22).
   the VCU asks to open; (b) after a shunt fault at 100 A the stored current stays 100 A and the
   contactors can never open in the normal path — only a new fault does.
 - **Evidence:** SIL TC-CON-04, TC-FLT-04.
-- **Fix:** timeout for "open requested but current high" (warning, then forced open or
-  escalation), treat stale current as invalid, decide the safe action on shunt fault.
+- **Status 2026-12-17:** effect (a) is required behaviour (BMS-DEC-013); TC-CON-04 now checks it and
+  passes. Remaining: (b) treat a stale current as invalid and decide the opening on a shunt fault
+  (TC-FLT-04, xfail).
 
 ### BUG-07 – SOC starts at 0 % and the OCV correction stops at 20 %
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Regions decided by `soc_ocv`; outside the low region `b`

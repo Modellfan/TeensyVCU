@@ -70,16 +70,20 @@ def test_tc_con_03_no_open_under_load(bench):
     assert g(bench, "hv.pos_break_under_load") == 0
 
 
-@xfail_bug("BUG-06", "no timeout / emergency path: contactors never open while a load keeps drawing current")
 def test_tc_con_04_open_request_with_persisting_load(bench):
-    """TC-CON-04: if current does not drop within a defined time after an open request, the BMS
-    must still reach a safe state (e.g. open after timeout or request the VCU to cut the load)."""
+    """TC-CON-04 (BMS-REQ-008, BMS-DEC-013): an open request while a load keeps drawing current leaves
+    the positive contactor closed, however long it takes (no forced opening); once the current is
+    within the 2-A gate it opens."""
     boot(bench)
     close_hv(bench)
     bench.set("hv.drive_power_kw", 20)
     bench.set("vcu.close_contactors", False)
     bench.run_for(10.0)
-    assert g(bench, "dut.contactor.state") != CM_CLOSED
+    assert g(bench, "dut.contactor.state") == CM_CLOSED
+    assert bench.io["pos_coil"] == 1
+    bench.set("hv.drive_power_kw", 0)
+    assert bench.run_until(lambda: not bench.io.get("pos_coil"), 1.0)
+    assert g(bench, "hv.pos_break_under_load") == 0
 
 
 def test_tc_con_05_welded_positive_detected(bench):
