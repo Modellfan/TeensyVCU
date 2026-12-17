@@ -78,6 +78,13 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** power frames alone (simpler, but every lost frame loses its energy); the Wh counter alone split by the sign of its change (up to 1 Wh in the wrong counter at every direction change); store the totals in the EEPROM record (survives restarts, but a power loss between two saves loses energy, the record layout needs a migration, and more flash writes); periodic saves (flash wear); extend 0x41E (no free bytes).
 - **Consequences:** no persistence code and no EEPROM format change. A restart is missed only if both counters after the restart already exceed their last values before the mVCU sees a frame; the energy of the BMS start-up seconds before the first frame is included in the new counters. The receiver contract is part of `CAN_Message_Packing.md`; the mVCU must implement it (tracked in Modellfan/esp32VCU#46, umbrella eBoxster#58). 0x420 is free on the local BMS/mVCU sources (only the unused VW PQ codec in esp32VCU names it); no full vehicle-bus audit.
 
+## BMS-DEC-017 – A BMS fault is left only by a restart
+- **Status:** accepted (owner, 2026-12-17; final, not to be asked again)
+- **Requirements:** BMS-REQ-016, -009, -022
+- **Decision:** BMS FAULT and contactor-manager FAULT are latched. There is no automatic recovery, no recovery by VCU command and no reset command; only a restart of the BMS (power cycle) leaves FAULT. Not affected: the shunt's internal recovery (BMS state stays FAULT) and the withdrawn shutdown request (SHUTDOWN is not a fault, BUG-43).
+- **Alternatives:** recovery per fault (Q-12), recovery after the cause is gone, reset by VCU command.
+- **Consequences:** BUG-18 (#102) is closed by design. Short events that are reported as faults block HV until the next restart, so the fault detection itself must not trigger on normal states (e.g. negative contactor open without HV demand, BUG-09/#93).
+
 ## BMS-DEC-016 – Firmware version in a 1-Hz info frame (#125)
 - **Status:** accepted (owner, 2026-12-17)
 - **Requirements:** BMS-REQ-012

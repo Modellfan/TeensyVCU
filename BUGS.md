@@ -47,7 +47,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-15 | medium | `Contactor::setFeedbackDisabled(true)` maps output LOW to CLOSED | review | [#99](https://github.com/Modellfan/TeensyVCU/issues/99) |
 | BUG-16 | medium | Contactor manager DTC is overwritten instead of accumulated | SIL TC-CON-15 | [#100](https://github.com/Modellfan/TeensyVCU/issues/100) |
 | BUG-17 | medium | Timed precharge closes the positive contactor without checking the DC-link voltage; precharge relay stays closed | SIL TC-CON-12/-16 | [#101](https://github.com/Modellfan/TeensyVCU/issues/101) |
-| BUG-18 | medium | Faults are latched until power cycle (shunt recovers since PR #83, BMS FAULT and SHUTDOWN stay latched) | SIL TC-CON-09/-10 | [#102](https://github.com/Modellfan/TeensyVCU/issues/102) |
+| BUG-18 | medium – **by design** (BMS-DEC-017) | Faults are latched until power cycle (shunt recovers since PR #83, BMS FAULT and SHUTDOWN stay latched) | SIL TC-CON-09/-10 | [#102](https://github.com/Modellfan/TeensyVCU/issues/102) |
 | BUG-19 | low | Shunt "1 s average" filter is not an average | review | [#103](https://github.com/Modellfan/TeensyVCU/issues/103) |
 | BUG-20 | medium | Vehicle state from the VCU is not range checked | SIL TC-VCU-03 | [#104](https://github.com/Modellfan/TeensyVCU/issues/104) |
 | BUG-21 | low | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
@@ -391,7 +391,9 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   |I| ≤ peak, T ≤ max and data are live (`current.h` `maybeRecoverFromFault_`), and clears all its
   DTCs. The coulomb counter follows (WIP commit: FAULT → INIT → OPERATING). The BMS state itself
   stays FAULT, and the new state SHUTDOWN (VCU `ready_to_shutdown`) is also latched until reset.
-- **Open question:** which faults may heal automatically, which need a reset (VCU command?).
+- **Status (2026-12-17):** by design. Owner decision BMS-DEC-017: no recovery after a fault without a
+  restart. TC-CON-10 now checks the separate rule that an open negative contactor without HV demand
+  is no fault (BUG-09).
 
 ### BUG-20 – Vehicle state not range checked
 - **Where:** `battery_manager.cpp:497-498`.

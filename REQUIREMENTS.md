@@ -156,10 +156,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-016 – Fault reaction and safe state
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** For every fault the BMS must report it (DTC, BMS FAULT) and set the limits (charge 0 A, discharge at least the 50 A limp-home floor, also without cell data). The BMS never opens the contactors on its own because of a fault: opening while driving destroys the motor; the contactors open only on the VCU's open request (owner decision 2026-12-16, BMS-DEC-013). Recovery (automatic, by VCU command, power cycle) is decided per fault (Q-12, #127); no global recovery rule is approved.
-- **Acceptance:** all CMUs silent while closed → BMS FAULT, 50 A / 0 A, contactors stay closed; no timer forces opening under load; fault-specific recovery checked against an agreed table, each line covered by a SIL test.
-- **Implementation:** yes on `sil/soc-soh`; all faults latched, per-fault recovery missing (BUG-18, #102).
-- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-FLT-01/-02/-03, TC-CON-07/-18 passed; TC-CON-10 fails (xfail BUG-18).
+- **Requirement:** For every fault the BMS must report it (DTC, BMS FAULT) and set the limits (charge 0 A, discharge at least the 50 A limp-home floor, also without cell data). The BMS never opens the contactors on its own because of a fault: opening while driving destroys the motor; the contactors open only on the VCU's open request (owner decision 2026-12-16, BMS-DEC-013). A fault is left only by a restart of the BMS; there is no automatic recovery and no reset command (owner, BMS-DEC-017).
+- **Acceptance:** all CMUs silent while closed → BMS FAULT, 50 A / 0 A, contactors stay closed; no timer forces opening under load; after the cause is gone the BMS stays in FAULT until a restart.
+- **Implementation:** yes; all faults latched until restart (BMS-DEC-017).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-FLT-01/-02/-03, TC-CON-07/-18 passed; TC-CON-09 (latching) passed.
 
 ### State of charge and health
 

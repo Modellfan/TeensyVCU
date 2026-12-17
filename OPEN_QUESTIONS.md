@@ -98,10 +98,8 @@ console-command permissions in the vehicle.
 never force opening merely because a timer elapsed (BMS-REQ-008, BMS-DEC-009).
 The earlier forced-open proposal is withdrawn; stale/unknown current remains Q-14.
 
-**Q-12 Fault latching/reset – per-fault decisions.** No global recovery rule is
-approved. Normal negative-open without HV demand must not latch (#93/#102);
-recovery of other faults is decided individually (BMS-DEC-009). CRC error policy
-and any explicit reset command remain to be resolved in their respective issues.
+**Q-12 Fault latching/reset – answered (owner, 2026-12-17).** No recovery after a fault without a
+restart (BMS-DEC-017). Final; not to be asked again.
 
 **Q-13 Precharge – policy answered, hardware facts open.** Strategies remain
 selectable/persistent; precharge stays closed during normal HV operation

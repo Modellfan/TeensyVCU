@@ -156,10 +156,11 @@ def test_tc_con_09_boot_with_negative_open_is_fault(make_bench):
     assert g(bench, "dut.contactor.state") == CM_FAULT
 
 
-@xfail_bug("BUG-18", "contactor/BMS faults are latched until power cycle, no recovery after the cause is gone")
-def test_tc_con_10_recovery_after_negative_closes(make_bench):
-    """TC-CON-10: after the negative contactor is closed (ignition on) the BMS becomes usable
-    without a power cycle."""
+@xfail_bug("BUG-09", "an open negative contactor at start-up is latched as a fault")
+def test_tc_con_10_negative_open_at_startup_is_no_fault(make_bench):
+    """TC-CON-10 (BMS-REQ-009, #93): a negative contactor that is still open at start-up (no HV demand)
+    is no fault, so the BMS becomes OPERATING once it closes. Faults themselves are never left
+    without a restart (BMS-DEC-017)."""
     bench = make_bench()
     bench.set("hv.neg_closed", False)
     bench.nodes["dut"].power_cycle()
