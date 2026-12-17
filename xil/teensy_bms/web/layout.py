@@ -49,7 +49,7 @@ def build_layout(n_model_modules: int = 7, fw_modules: int = 8) -> dict:
         {"label": "Precharge energy", "sig": "hv.e_precharge_j", "digits": 0, "unit": "J"},
         {"label": "Precharge overheat", "sig": "hv.precharge_overheat", "enum": {"0": "no", "1": "YES"}, "bad": [1], "good": [0]},
     ]}
-    vcu_view = {"type": "kv", "title": "VCU view (CAN 0x41A-0x41E)", "span": 4, "rows": [
+    vcu_view = {"type": "kv", "title": "VCU view (CAN 0x41A-0x41E, 0x420)", "span": 4, "rows": [
         {"label": "BMS frames alive", "sig": "vcu.bms_alive", "enum": {"0": "NO", "1": "yes"}, "good": [1], "bad": [0]},
         {"label": "Pack voltage", "sig": "vcu.rx.voltage.pack_voltage", "digits": 1, "unit": "V"},
         {"label": "Pack current", "sig": "vcu.rx.voltage.pack_current", "digits": 1, "unit": "A"},
@@ -63,6 +63,8 @@ def build_layout(n_model_modules: int = 7, fw_modules: int = 8) -> dict:
         {"label": "DTC", "sig": "vcu.rx.limits.dtc", "bits": _e(BMS_DTC_BITS)},
         {"label": "SOC / SOH", "sig": "vcu.rx.soc.soc", "digits": 2, "unit": "%"},
         {"label": "", "sig": "vcu.rx.soc.soh", "digits": 2, "unit": "%"},
+        {"label": "Energy out / in (0x420)", "sig": "vcu.rx.energy.energy_discharged_kwh", "digits": 2, "unit": "kWh"},
+        {"label": "", "sig": "vcu.rx.energy.energy_charged_kwh", "digits": 2, "unit": "kWh"},
         {"label": "CRC / counter errors", "sig": "vcu.crc_errors", "digits": 0},
         {"label": "", "sig": "vcu.counter_errors", "digits": 0},
     ]}

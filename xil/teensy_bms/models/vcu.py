@@ -1,6 +1,6 @@
 """VCU emulation on bus "vcu" (role of the ZombieVerter VCU).
 
-Sends BMS_VCU 0x437 and decodes the BMS status frames 0x41A..0x41E. Disable
+Sends BMS_VCU 0x437 and decodes the BMS status frames 0x41A..0x41E and 0x420. Disable
 this node when a real VCU is connected to the vcu bus.
 """
 
@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from xilbench.node import Node, Periodic
 
-from ..protocol import (BMS_MSG_HMI, BMS_MSG_LIMITS, BMS_MSG_SOC, BMS_MSG_VOLTAGE, BMS_MSG_CELL_TEMP,
+from ..protocol import (BMS_MSG_ENERGY_COUNTERS, BMS_MSG_HMI, BMS_MSG_LIMITS, BMS_MSG_SOC, BMS_MSG_VOLTAGE, BMS_MSG_CELL_TEMP,
                         BMS_VCU_MSG_ID, VEHICLE_STATES, decode_bms_frame, encode_vcu_command)
 
 RX_IDS = {BMS_MSG_VOLTAGE: "voltage", BMS_MSG_CELL_TEMP: "temp", BMS_MSG_LIMITS: "limits", BMS_MSG_SOC: "soc",
-          BMS_MSG_HMI: "hmi"}
+          BMS_MSG_HMI: "hmi", BMS_MSG_ENERGY_COUNTERS: "energy"}
 
 
 class VcuSim(Node):

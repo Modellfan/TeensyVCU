@@ -42,6 +42,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-018 | U (`test_soh.py`, firmware `CoulombCounting` via `shim/cc_hooks.cpp`, one cycle in ms): TC-SOH-00 table precondition, TC-SOH-01 learning over 6 cycles (70 % pack), TC-SOH-02 no update without low anchor, TC-SOH-03 once per cycle, TC-SOH-04 over-estimated C corrected, TC-SOH-05 stale anchor cleared, TC-SOH-06 learning with physical cell OCV. A system-level run (S, ~20 min) is still open. | U | 2026-12-16 (`sil/soc-soh`): 7 passed (TC-SOH-06 after the BUG-02 fix) |
 | BMS-REQ-019 | TC-PER-01 ring buffer, TC-PER-02 erased EEPROM, TC-SOC-03 | S | passed |
 | BMS-REQ-020 | TC-BAL-01 start, TC-BAL-02 drive stops, TC-BAL-03 finished | S | passed |
+| BMS-REQ-026 | TC-NRG-01 out/in split, TC-NRG-02 frame 0x420, TC-NRG-03 BMS restart and receiver rule, TC-NRG-04 power frames missing, TC-NRG-05 shunt silent 2 s, TC-NRG-06 Wh counter overflow (both directions), TC-NRG-07 shunt restart jump | S | 2026-12-17: TC-NRG-01…07 passed |
 | BMS-REQ-021 | TC-HMI-01 remaining energy, TC-HMI-02 time/sign | S | 2026-12-16 (`sil/soc-soh`): TC-HMI-01 passed; TC-HMI-02 xfail (BUG-08) |
 | BMS-REQ-022 | TC-SYS-01 start-up, TC-CON-17 reset with HV on | S | passed; P open (real boot time) |
 | BMS-REQ-023 | TC-XIL-02 console via API, TC-FLT-10 `cs` | S | 1 passed; TC-FLT-10 xfail (BUG-14) |

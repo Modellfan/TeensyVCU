@@ -22,6 +22,7 @@ BMS_MSG_CELL_TEMP = 0x41B
 BMS_MSG_LIMITS = 0x41C
 BMS_MSG_SOC = 0x41D
 BMS_MSG_HMI = 0x41E
+BMS_MSG_ENERGY_COUNTERS = 0x420
 
 VEHICLE_STATES = {
     "INVALID": -1, "SLEEP": 0, "STANDBY": 1, "HV_CONNECTING": 2, "HV_DISCONNECTING": 3, "READY": 4,
@@ -90,7 +91,7 @@ def encode_vcu_command(vehicle_state: int, shutdown: bool, close_contactors: boo
 
 
 def decode_bms_frame(can_id: int, d: bytes) -> dict | None:
-    """Decode the five BMS status frames per CAN_Message_Packing.md."""
+    """Decode the BMS status frames with counter and CRC per CAN_Message_Packing.md."""
     if len(d) != 8:
         return None
     out: dict = {"crc_ok": check_bms_frame(d), "counter": d[6] & 0x0F}
@@ -112,6 +113,9 @@ def decode_bms_frame(can_id: int, d: bytes) -> dict | None:
         out.update(energy_per_hour_kwh=struct.unpack_from("<h", d, 0)[0] / 100.0,
                    time_remaining_s=struct.unpack_from("<H", d, 2)[0],
                    remaining_wh=struct.unpack_from("<H", d, 4)[0])
+    elif can_id == BMS_MSG_ENERGY_COUNTERS:
+        out.update(energy_discharged_kwh=int.from_bytes(d[0:3], "little") / 100.0,
+                   energy_charged_kwh=int.from_bytes(d[3:6], "little") / 100.0)
     else:
         return None
     return out

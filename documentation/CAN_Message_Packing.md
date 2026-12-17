@@ -4,6 +4,7 @@ The following tables describe the structure of all CAN messages exchanged betwee
 
 Sign convention used by the BMS on CAN:
 - Current and power are positive for discharge and negative for charge.
+- The energy counters in 0x420 are both unsigned (one per direction).
 
 ## MSG1: `BMS_VOLTAGE` (0x41A, 10 Hz)
 
@@ -149,6 +150,31 @@ CRC byte.
 | 7 bit3 | Precharge contactor feedback | bool | `0=open`, `1=closed` |
 | 7 bit4 | Positive contactor can open | bool | `0=no`, `1=yes` |
 | 7 bit7:5 | reserved |  | transmit `0` |
+
+## MSG6: `BMS_ENERGY_COUNTERS` (0x420, 1 Hz)
+
+Energy at the shunt since the BMS started, for the mVCU trip computer (issue #123,
+BMS-REQ-026, BMS-DEC-015). Standard 11-bit identifier, DLC 8, period 1000 ms.
+
+| Byte | Signal | Type | Scaling/Offset | Range | Notes |
+|-----|--------|------|---------------|-------|-------|
+| 0-2 | Energy Discharged | `uint24` | kWh x 100 | 0-16777215 | energy taken from the battery since BMS start, 0.01 kWh |
+| 3-5 | Energy Charged | `uint24` | kWh x 100 | 0-16777215 | energy put into the battery (charger and regen) since BMS start, 0.01 kWh |
+| 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
+| 7 | CRC8 | `uint8` |  |  |  |
+
+- Source: the IVT-S Wh counter (0x528, every 100 ms) gives the amount; the IVT-S power frames
+  (0x526, every 20 ms) only split each 100-ms change into discharged and charged energy. Lost
+  frames lose no energy: the next Wh frame contains it. The counters never decrease while the BMS
+  runs and have no reset command. Net energy = Energy Discharged - Energy Charged. The sign
+  convention of #92 does not apply.
+- The IVT-S Wh counter is a signed 32-bit value; its change is taken modulo 2^32, so passing
+  +-2^31 is counted normally. A change larger than possible at 650 kW (plus 10 Wh) is a shunt
+  restart and is not counted. Without Wh frames for 1 s the power frames are used alone.
+- Values are truncated to 0.01 kWh and wrap modulo 2^24 (167,772.16 kWh).
+- **Not stored:** after a BMS restart both counters start at 0 again. The receiver keeps the trip
+  state: it adds the change of each counter since the last frame; if either counter is
+  lower than the last received value, the BMS has restarted and the new value is the change.
 
 ## VCU to BMS (`BMS_VCU`, 0x437)
 

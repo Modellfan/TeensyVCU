@@ -20,7 +20,7 @@ def build_sl_model(n_modules: int = 7, module_ids: list[int] | None = None) -> d
          "out": ["VehicleState", "HVRequest"], "desc": "Scenario player (JSON steps in teensy_bms/scenarios). Double-click: Test Sequence editor."},
         {"id": "vcu", "type": "plant", "title": "VCU", "subtitle": "ZombieVerter role", "node": "vcu", "x": 300, "y": 50, "w": 180, "h": 110,
          "in": ["VehicleState", "HVRequest"], "out": ["CAN3"], "icon": "ECU",
-         "desc": "Vehicle control unit emulation: sends BMS_VCU 0x437 every 100 ms, decodes 0x41A-0x41E."},
+         "desc": "Vehicle control unit emulation: sends BMS_VCU 0x437 every 100 ms, decodes 0x41A-0x41E and 0x420."},
         {"id": "shunt", "type": "plant", "title": "IVT-S Shunt", "subtitle": "Isabellenhütte", "node": "shunt", "x": 300, "y": 250, "w": 180, "h": 110,
          "in": ["I_batt", "U1", "U2"], "out": ["CAN1"], "icon": "A/V",
          "desc": "Current/voltage sensor: results 0x521-0x528 (little endian), commands 0x411/0x511."},

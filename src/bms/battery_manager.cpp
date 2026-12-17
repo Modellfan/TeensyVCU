@@ -139,6 +139,9 @@ void BMS::Task1000Ms()
 
     //Balance control function
     update_balancing();
+
+    //Energy counters for the trip computer (BMS-REQ-026)
+    send_energy_counter_message();
 }
 
 void BMS::Monitor100Ms()
@@ -805,6 +808,36 @@ void BMS::send_contactor_telemetry_message()
                   ((contactorManager.getPrechargeInputPin() ? 1U : 0U) << 3) |
                   ((contactorManager.canOpenPositiveContactor() ? 1U : 0U) << 4);
     send_message(&msg);
+}
+
+// 0x420: energy counters since BMS start, unsigned 24 bit each in 0.01 kWh, wrapping modulo 2^24.
+// Not stored: after a BMS restart both start at 0 again; the receiver detects the restart by a
+// decreasing counter (BMS-DEC-015). Truncated, so the value never runs ahead of the energy.
+void BMS::send_energy_counter_message()
+{
+    const auto to_raw24 = [](double wh) -> uint32_t {
+        if (!(wh > 0.0))
+            return 0U;
+        const double units = std::floor(wh / 10.0);
+        return static_cast<uint32_t>(std::fmod(units, 16777216.0));
+    };
+    const uint32_t discharged = to_raw24(get_energy_discharged_Wh());
+    const uint32_t charged = to_raw24(get_energy_charged_Wh());
+
+    CANMessage msg;
+    msg.id = BMS_MSG_ENERGY_COUNTERS;
+    msg.len = 8;
+    msg.data[0] = static_cast<uint8_t>(discharged & 0xFF);
+    msg.data[1] = static_cast<uint8_t>((discharged >> 8) & 0xFF);
+    msg.data[2] = static_cast<uint8_t>((discharged >> 16) & 0xFF);
+    msg.data[3] = static_cast<uint8_t>(charged & 0xFF);
+    msg.data[4] = static_cast<uint8_t>((charged >> 8) & 0xFF);
+    msg.data[5] = static_cast<uint8_t>((charged >> 16) & 0xFF);
+    msg.data[6] = msg_energy_counter & 0x0F;
+    msg.data[7] = 0;
+    msg.data[7] = can_crc8(msg.data);
+    send_message(&msg);
+    msg_energy_counter = (msg_energy_counter + 1) & 0x0F;
 }
 
 void BMS::send_message(CANMessage *frame)

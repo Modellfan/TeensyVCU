@@ -83,6 +83,8 @@
 #define BMS_MSG_HMI 0x41E
 // Keep BMS telemetry outside OpenInverter SDO request/reply identifiers.
 #define BMS_MSG_CONTACTOR_TELEMETRY 0x41F
+// Energy counters since BMS start, 1 Hz (BMS-REQ-026, BMS-DEC-015)
+#define BMS_MSG_ENERGY_COUNTERS 0x420
 #define BMS_VCU_TIMEOUT 300
 
 #define BMS_ENERGY_AVG_WINDOW_SEC 60.0f

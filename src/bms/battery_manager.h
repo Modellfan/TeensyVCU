@@ -98,6 +98,10 @@ public:
 
     bool is_balancing_finished() const { return balancing_finished; }
 
+    // Energy counters at the shunt since BMS start, not stored (BMS-REQ-026, BMS-DEC-015).
+    double get_energy_discharged_Wh() const { return shunt.energy_discharged_Wh(); }
+    double get_energy_charged_Wh() const { return shunt.energy_charged_Wh(); }
+
     PersistentDataStorage::PersistentData get_persistent_data() const;
     void update_persistent_data(const PersistentDataStorage::PersistentData &data);
 
@@ -180,8 +184,11 @@ private:
     float last_instantaneous_power_w; // Latest instantaneous power sample (W)
     float remaining_wh; // Remaining energy in Wh
 
+    uint8_t msg_energy_counter = 0; // alive counter of 0x420
+
     void send_battery_status_message();
     void send_contactor_telemetry_message();
+    void send_energy_counter_message();
 
     // --- Core Functions ---
     void update_soc_coulomb_counting();

@@ -41,6 +41,19 @@ static constexpr uint8_t SHUNT_STATUS_CONSECUTIVE_FAULT_LIMIT = 5;
 static constexpr float SHUNT_AS_JUMP_MAX_A = 1000.0f;
 static constexpr float SHUNT_AS_JUMP_MARGIN_AS = 10.0f;
 
+// Energy counters (BMS-REQ-026, BMS-DEC-015). The amount comes from the IVT-S Wh counter (absolute,
+// so lost frames lose no energy); the W frames (20 ms) only decide how the change of each Wh interval
+// (100 ms) is split into discharged and charged energy.
+// W frames further apart than this are not integrated into the split (W cyclic every 20 ms).
+static constexpr uint32_t SHUNT_ENERGY_MAX_GAP_MS = 100U;
+// A Wh change larger than this power over the time since the last Wh frame plus the margin cannot
+// come from energy flow (e.g. the shunt restarted and its counter began at 0 again): not counted.
+static constexpr float SHUNT_WH_JUMP_MAX_W = SHUNT_AS_JUMP_MAX_A * BMS_PACK_VOLTAGE_MAX_V;
+static constexpr float SHUNT_WH_JUMP_MARGIN_WH = 10.0f;
+// W frames integrated without any accepted Wh frame: after this many the W energy is counted
+// directly (Wh channel missing or faulty) and the next Wh frame becomes a new reference.
+static constexpr uint16_t SHUNT_WH_MISSING_W_FRAMES = 50U; // 1 s
+
 namespace param
 {
   extern float current;
@@ -121,6 +134,10 @@ public:
     _have_as_abs = false;
     _last_as_abs = 0.0f;
     _last_as_ms = 0;
+    // The energy counters are not cleared here: they count from BMS start and are never reset.
+    _have_w = false;
+    _last_w_ms = 0;
+    _have_wh_ref = false;
 
     _cur_avg_A = 0.0f;
     _cur_dA_per_s = 0.0f;
@@ -299,6 +316,7 @@ public:
         // Keep sign convention aligned with current decode.
         _power_W = -static_cast<float>(raw);
         param::power = _power_W;
+        integrateEnergy_(now);
         maybeRecoverFromFault_();
       }
     }
@@ -345,6 +363,7 @@ public:
         const float wh_abs = -static_cast<float>(raw);
         _wh_Wh = wh_abs - _wh_offset_Wh;
         param::wh = _wh_Wh;
+        countEnergy_(raw, now);
         maybeRecoverFromFault_();
       }
     }
@@ -376,6 +395,12 @@ public:
   float power_W() const { return _power_W; }
   float as_As() const { return _as_As; } // current counter from IVT-S
   float wh_Wh() const { return _wh_Wh; } // energy counter from IVT-S
+  // Energy since BMS start from the W frames, never reset (BMS-REQ-026). Discharged: energy taken
+  // from the battery; charged: energy put into it (charger and regen).
+  double energy_discharged_Wh() const { return _e_discharged_Wh; }
+  double energy_charged_Wh() const { return _e_charged_Wh; }
+  // Wh counter changes not counted because they were implausible (shunt restart)
+  uint32_t energy_wh_rebase_count() const { return _wh_rebase_count; }
 
   // Filtered current + derivative (your convenience values)
   float current_avg_A() const { return _cur_avg_A; }
@@ -656,6 +681,113 @@ private:
     return s;
   }
 
+  // Called for every accepted W frame: rectangle rule with the new power over the time since the
+  // previous accepted W frame, kept per Wh interval for the split. Power is positive for charge
+  // (BMS-DEC-003).
+  void integrateEnergy_(uint32_t now_ms)
+  {
+    if (_have_w)
+    {
+      const uint32_t dt_ms = now_ms - _last_w_ms;
+      if (dt_ms <= SHUNT_ENERGY_MAX_GAP_MS)
+      {
+        const double e_Wh = static_cast<double>(_power_W) * static_cast<double>(dt_ms) / 3.6e6;
+        if (e_Wh > 0.0)
+          _w_charged_iv_Wh += e_Wh;
+        else
+          _w_discharged_iv_Wh -= e_Wh;
+        if (_w_iv_frames < 0xFFFFU)
+          _w_iv_frames++;
+      }
+    }
+    _have_w = true;
+    _last_w_ms = now_ms;
+
+    // No usable Wh frames: count the W energy itself; the next Wh frame is a new reference.
+    if (_w_iv_frames >= SHUNT_WH_MISSING_W_FRAMES)
+    {
+      flushWEnergy_();
+      _have_wh_ref = false;
+    }
+  }
+
+  void flushWEnergy_()
+  {
+    _e_charged_Wh += _w_charged_iv_Wh;
+    _e_discharged_Wh += _w_discharged_iv_Wh;
+    _w_charged_iv_Wh = 0.0;
+    _w_discharged_iv_Wh = 0.0;
+    _w_iv_frames = 0;
+  }
+
+  // Called for every accepted Wh frame with the raw IVT-S counter (signed 32 bit, 1 Wh, discharge
+  // positive). The change is taken modulo 2^32, so the counter passing +-2^31 is a normal change.
+  void countEnergy_(int32_t raw_wh, uint32_t now_ms)
+  {
+    if (!_have_wh_ref)
+    {
+      // W energy before the reference is not part of any Wh change: count it from W.
+      flushWEnergy_();
+      _have_wh_ref = true;
+      _wh_ref_raw = raw_wh;
+      _wh_ref_ms = now_ms;
+      return;
+    }
+
+    const int32_t delta_raw =
+        static_cast<int32_t>(static_cast<uint32_t>(raw_wh) - static_cast<uint32_t>(_wh_ref_raw));
+    const double d_Wh = -static_cast<double>(delta_raw); // charge positive
+    const double dt_s = static_cast<double>(now_ms - _wh_ref_ms) / 1000.0;
+    const double max_Wh = static_cast<double>(SHUNT_WH_JUMP_MAX_W) * dt_s / 3600.0 +
+                          static_cast<double>(SHUNT_WH_JUMP_MARGIN_WH);
+    _wh_ref_raw = raw_wh;
+    _wh_ref_ms = now_ms;
+
+    if (std::fabs(d_Wh) > max_Wh)
+    {
+      // Counter discontinuity (shunt restart): keep only what the W frames saw.
+      _wh_rebase_count++;
+      flushWEnergy_();
+      return;
+    }
+
+    // Split the change in the ratio the W frames saw in this interval. One direction only: all of
+    // it goes to that counter. Both parts stay >= 0 and their difference equals the change.
+    const double w_in = _w_charged_iv_Wh;
+    const double w_out = _w_discharged_iv_Wh;
+    const double sum = w_in + w_out;
+    double add_in = 0.0;
+    double add_out = 0.0;
+    if (sum <= 0.0)
+    {
+      if (d_Wh > 0.0)
+        add_in = d_Wh;
+      else
+        add_out = -d_Wh;
+    }
+    else
+    {
+      const double e = d_Wh - (w_in - w_out);
+      add_in = w_in * (1.0 + e / sum);
+      add_out = w_out * (1.0 - e / sum);
+      if (add_in < 0.0)
+      {
+        add_in = 0.0;
+        add_out = -d_Wh;
+      }
+      else if (add_out < 0.0)
+      {
+        add_out = 0.0;
+        add_in = d_Wh;
+      }
+    }
+    _e_charged_Wh += add_in;
+    _e_discharged_Wh += add_out;
+    _w_charged_iv_Wh = 0.0;
+    _w_discharged_iv_Wh = 0.0;
+    _w_iv_frames = 0;
+  }
+
   // Called whenever we get a new current value
   void onCurrentUpdate_(uint32_t now_ms)
   {
@@ -804,6 +936,17 @@ private:
   bool _have_as_abs = false;   // As counter plausibility (shunt restart detection)
   float _last_as_abs = 0.0f;
   uint32_t _last_as_ms = 0;
+  double _e_discharged_Wh = 0.0; // energy counters since BMS start (BMS-REQ-026)
+  double _e_charged_Wh = 0.0;
+  bool _have_w = false;
+  uint32_t _last_w_ms = 0;
+  double _w_discharged_iv_Wh = 0.0; // W energy in the current Wh interval (split only)
+  double _w_charged_iv_Wh = 0.0;
+  uint16_t _w_iv_frames = 0;
+  bool _have_wh_ref = false;
+  int32_t _wh_ref_raw = 0;
+  uint32_t _wh_ref_ms = 0;
+  uint32_t _wh_rebase_count = 0;
 
   // Filtered / derived values
   float _cur_avg_A = 0.0f;

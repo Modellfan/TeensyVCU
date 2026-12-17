@@ -36,6 +36,8 @@ class IvtShunt(Node):
         self.add_param("current_noise_a", 0.05, unit="A", min=0, max=20, desc="Current noise (1 sigma)")
         self.add_param("as_counter_start", 0.0, unit="As", min=-1e7, max=1e7,
                        desc="Ah counter value at shunt power-up (shunt not reset together with the BMS)")
+        self.add_param("wh_counter_start", 0.0, unit="Wh", min=-2.2e9, max=2.2e9,
+                       desc="Wh counter value at shunt power-up (raw, discharge positive; sent modulo 2^32)")
         self.add_param("silent", False, kind="bool", group="faults", desc="Shunt stops sending (timeout)")
         self.add_param("silent_channel", "none", kind="enum", group="faults",
                        options={c: c for c in ["none"] + CHANNELS}, desc="Only this result message stops")
@@ -57,7 +59,7 @@ class IvtShunt(Node):
                     for i, c in enumerate(CHANNELS)}
         self.counter = {c: 0 for c in CHANNELS}
         self.as_count = self.p("as_counter_start")
-        self.wh_count = 0.0
+        self.wh_count = self.p("wh_counter_start")
         self.mode_run = bool(self.p("run"))
         self.startup_run = True
         self.commands_seen: list[str] = []

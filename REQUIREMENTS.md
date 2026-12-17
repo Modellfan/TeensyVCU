@@ -197,6 +197,12 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Implementation:** remaining energy yes on `sil/soc-soh` (BUG-22 fixed); sign/time wrong (BUG-08).
 - **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-HMI-01 passed; TC-HMI-02 fails (xfail BUG-08).
 
+### BMS-REQ-026 – Energy counters for the trip computer (#123)
+- **Type:** interface · **Priority:** should · **Status:** implemented (owner decision 2026-12-16 in #123, changed 2026-12-17: no storage in the BMS)
+- **Requirement:** The BMS must count the energy at the shunt separately for discharge (energy out) and for charge including regen (energy in), from BMS start, without losing energy when single shunt frames are lost, and send both on the vehicle bus once per second as defined in `CAN_Message_Packing.md`. The counters must never decrease while the BMS runs and must not be reset on request. The BMS does not store them; after a restart they start at 0. The receiver computes trip values from differences and detects a restart by a decreasing counter.
+- **Acceptance:** 30 kW discharge for 60 s → energy out grows by the shunt energy ± 1 %, energy in stays constant; regen → only energy in grows (± 1 %). 0x420 every 1000 ms ± 10 %, valid CRC, continuous counter, values truncated to 0.01 kWh. After a BMS restart both counters start at 0, and a receiver following the documented rule still sums the whole trip (± 1 % + 20 Wh). Missing power frames or a 2-s silence of the shunt lose no energy (± 1 % + 2 Wh). The shunt's Wh counter passing its 32-bit limit in either direction changes nothing; a shunt restart (counter jump) adds no energy.
+- **Evidence (2026-12-17, `master` working tree):** SIL TC-NRG-01…07 passed (`xil/teensy_bms/tests/test_energy_counters.py`). Vehicle reception by the mVCU not tested.
+
 ### Operation and diagnostics
 
 ### BMS-REQ-022 – Start-up
