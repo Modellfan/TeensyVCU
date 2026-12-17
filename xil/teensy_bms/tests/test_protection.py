@@ -45,40 +45,114 @@ def test_tc_lim_04_voltage_derating_discharge(bench):
 
 
 # ---------------------------------------------------------------- cell voltage / temperature protection
-@xfail_bug("BUG-03", "no reaction to cell over-voltage (SAFETY_LIMIT_CHARGE 4.25 V unused)")
+DTC_CELL_LIMIT = 1 << 7
+
+
+def _limits_rx(bench):
+    return bench.nodes["vcu"].rx["limits"]
+
+
 def test_tc_prot_01_cell_overvoltage(bench):
-    """TC-PROT-01: one cell at 4.30 V while charging -> charge limit 0 A and/or fault; contactors open."""
+    """TC-PROT-01: one cell at 4.30 V (> 4.25 V) for > 1 s -> DTC_BMS_CELL_LIMIT, BMS FAULT, charge
+    limit 0 A and the over-voltage warning on 0x41C (BMS-REQ-014, BMS-DEC-018). The contactors stay
+    closed until the VCU opens them (BMS-DEC-013)."""
     boot(bench, vehicle_state=7)
     close_hv(bench)
-    bench.set("pack.fault_cell_v_offset", 0.0)
     bench.nodes["pack"].cells[0][0].soc = 100.0
     bench.set("pack.fault_cell_v_offset", 4.30 - 4.15)
     bench.run_for(2.0)
     assert g(bench, "dut.bms.max_charge_current") == 0.0
-    assert g(bench, "dut.bms.state") == BMS_FAULT or g(bench, "dut.contactor.state") != CM_CLOSED
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert int(g(bench, "dut.bms.dtc")) & DTC_CELL_LIMIT
+    rx = _limits_rx(bench)
+    assert rx["dtc"] & DTC_CELL_LIMIT and rx["warn_overvoltage"] == 1 and rx["crc_ok"]
+    assert g(bench, "dut.contactor.state") == CM_CLOSED
 
 
-@xfail_bug("BUG-03", "no reaction to cell under-voltage (SAFETY_LIMIT_DISCHARGE unused)")
+def test_tc_prot_01b_overvoltage_warning_only(bench):
+    """TC-PROT-01b: a cell at 4.20 V (between 4.15 and 4.25 V) -> over-voltage warning, charge 0 A,
+    no fault; the warning clears when the cell is back below 4.15 V."""
+    boot(bench)
+    bench.nodes["pack"].cells[0][0].soc = 100.0
+    bench.set("pack.fault_cell_v_offset", 4.20 - 4.15)
+    bench.run_for(0.5)
+    assert _limits_rx(bench)["warn_overvoltage"] == 0  # debounce 1 s
+    bench.run_for(1.5)
+    assert _limits_rx(bench)["warn_overvoltage"] == 1
+    assert g(bench, "dut.bms.max_charge_current") == 0.0
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.bms.dtc") == 0
+    bench.set("pack.fault_cell_v_offset", 0.0)
+    bench.nodes["pack"].cells[0][0].soc = 50.0
+    bench.run_for(1.0)
+    assert _limits_rx(bench)["warn_overvoltage"] == 0
+
+
 def test_tc_prot_02_cell_undervoltage(bench):
-    """TC-PROT-02: one cell at 2.5 V -> discharge limit at the 50 A floor (BMS-DEC-012) and a
-    reported fault/warning."""
+    """TC-PROT-02: one cell at 2.5 V -> discharge limit at the 50 A floor (BMS-DEC-012) and the
+    under-voltage warning; never a fault, so the pack can still be charged (BMS-DEC-018)."""
     boot(bench)
     bench.set("pack.fault_cell_v_offset", 2.5 - bench.nodes["pack"].cells[0][0].v)
     bench.run_for(2.0)
     assert g(bench, "dut.bms.max_discharge_current") == 50.0
-    assert g(bench, "dut.bms.dtc") != 0
+    assert _limits_rx(bench)["warn_undervoltage"] == 1
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.bms.dtc") == 0
+    bench.run_for(10.0)
+    assert g(bench, "dut.bms.state") == BMS_OPERATING
 
 
-@xfail_bug("BUG-03", "no over-temperature reaction for cells (OPERATION_LIMIT_MAX_TEMP unused)")
-def test_tc_prot_03_cell_overtemperature(bench):
-    """TC-PROT-03: one module at 65 degC (> OPERATION_LIMIT_MAX_TEMP 60): the internal charge and
-    charge limit is 0 A, discharge is at the 50 A floor (BMS-DEC-012), and a warning/fault is reported."""
+def test_tc_prot_02b_deep_undervoltage_no_fault(bench):
+    """TC-PROT-02b: one cell at 1.8 V (below the old 2.0 V plausibility limit) is still a plausible
+    reading: under-voltage warning, no fault, pack chargeable (Q-39, BMS-DEC-018)."""
     boot(bench)
-    bench.nodes["pack"].temp[2] = 65.0
+    bench.set("pack.fault_cell_v_offset", 1.8 - bench.nodes["pack"].cells[0][0].v)
+    bench.run_for(2.0)
+    assert _limits_rx(bench)["warn_undervoltage"] == 1
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.bms.dtc") == 0
+
+
+def test_tc_prot_03_cell_overtemperature(bench):
+    """TC-PROT-03: one module at 63 degC (> 60, <= 65): charge 0 A, discharge at the 50 A floor
+    (BMS-DEC-012) and the over-temperature warning, no fault (BMS-REQ-015)."""
+    boot(bench)
+    bench.nodes["pack"].temp[2] = 63.0
     bench.run_for(2.0)
     assert g(bench, "dut.pack.temp_max") > 60
     assert g(bench, "dut.bms.max_charge_current") == 0.0 and g(bench, "dut.bms.max_discharge_current") == 50.0
-    assert g(bench, "dut.bms.dtc") != 0  # warning/fault still missing (BUG-03)
+    assert _limits_rx(bench)["warn_overtemp"] == 1
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.bms.dtc") == 0
+
+
+def _hot_module(bench, temp_c):
+    """Module 2 at temp_c; its CMU board sensor (model: cell + 5 K) is kept below the separate 70 degC
+    board-temperature fault (TC-PROT-05) so only the cell-temperature path is tested."""
+    bench.set("cmu.fault_module", 2)
+    bench.set("cmu.internal_temp_offset", -10.0)
+    bench.nodes["pack"].temp[2] = temp_c
+
+
+def test_tc_prot_03b_cell_overtemperature_fault(bench):
+    """TC-PROT-03b: one module at 68 degC (> 65) for > 1 s -> DTC_BMS_CELL_LIMIT and BMS FAULT,
+    latched after the temperature falls again (BMS-DEC-017)."""
+    boot(bench)
+    _hot_module(bench, 68.0)
+    bench.run_for(2.0)
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert int(g(bench, "dut.bms.dtc")) & DTC_CELL_LIMIT
+    assert _limits_rx(bench)["warn_overtemp"] == 1
+    bench.nodes["pack"].temp[2] = 25.0
+    bench.run_for(2.0)
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert _limits_rx(bench)["warn_overtemp"] == 0
+
+
+def test_tc_prot_03c_short_spike_ignored(bench):
+    """TC-PROT-03c: a 0.5 s over-temperature spike above 65 degC causes neither warning nor fault."""
+    boot(bench)
+    _hot_module(bench, 68.0)
+    bench.run_for(0.5)
+    bench.nodes["pack"].temp[2] = 25.0
+    bench.run_for(2.0)
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.bms.dtc") == 0
 
 
 def test_tc_prot_04_implausible_cell_faults_module(bench):

@@ -107,7 +107,9 @@ def decode_bms_frame(can_id: int, d: bytes) -> dict | None:
     elif can_id == BMS_MSG_LIMITS:
         out.update(max_discharge=struct.unpack_from("<H", d, 0)[0] / 10.0,
                    max_charge=struct.unpack_from("<H", d, 2)[0] / 10.0,
-                   contactor_state=d[4], dtc=d[5])
+                   contactor_state=d[4], dtc=d[5],
+                   warn_overvoltage=(d[6] >> 4) & 1, warn_undervoltage=(d[6] >> 5) & 1,
+                   warn_overtemp=(d[6] >> 6) & 1)
     elif can_id == BMS_MSG_SOC:
         out.update(soc=struct.unpack_from("<H", d, 0)[0] / 100.0, soh=struct.unpack_from("<H", d, 2)[0] / 100.0,
                    balancing_status=d[4], bms_state=d[5])

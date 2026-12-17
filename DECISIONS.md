@@ -78,6 +78,23 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** power frames alone (simpler, but every lost frame loses its energy); the Wh counter alone split by the sign of its change (up to 1 Wh in the wrong counter at every direction change); store the totals in the EEPROM record (survives restarts, but a power loss between two saves loses energy, the record layout needs a migration, and more flash writes); periodic saves (flash wear); extend 0x41E (no free bytes).
 - **Consequences:** no persistence code and no EEPROM format change. A restart is missed only if both counters after the restart already exceed their last values before the mVCU sees a frame; the energy of the BMS start-up seconds before the first frame is included in the new counters. The receiver contract is part of `CAN_Message_Packing.md`; the mVCU must implement it (tracked in Modellfan/esp32VCU#46, umbrella eBoxster#58). 0x420 is free on the local BMS/mVCU sources (only the unused VW PQ codec in esp32VCU names it); no full vehicle-bus audit.
 
+## BMS-DEC-018 – Cell protection: warning and fault levels, CAN signals (#87)
+- **Status:** accepted (owner, 2026-12-17; answers Q-07, Q-08 high-temperature part)
+- **Requirements:** BMS-REQ-014, -015, -016
+- **Decision:** evaluated every 100 ms while the pack is OPERATING, each level debounced 1 s:
+
+  | Level | Condition | Reaction |
+  |---|---|---|
+  | over-voltage warning | highest cell > 4.15 V | 0x41C byte 6 bit 4; charge 0 A (existing derating) |
+  | over-voltage fault | highest cell > 4.25 V | DTC bit 7 `DTC_BMS_CELL_LIMIT`, BMS FAULT |
+  | under-voltage warning | lowest cell < 2.70 V | 0x41C byte 6 bit 5; discharge at the 50 A floor (existing) |
+  | over-temperature warning | hottest sensor > 60 °C | 0x41C byte 6 bit 6; 0 A / 50 A (existing) |
+  | over-temperature fault | hottest sensor > 65 °C | DTC bit 7, BMS FAULT |
+
+  Warnings clear when the condition is gone; faults are latched (BMS-DEC-017). Under-voltage is never a fault: a latched fault would forbid closing and therefore recharging the pack. The contactors stay closed (BMS-DEC-013).
+- **Alternatives:** warning bits in a new frame (more bus load, receivers need a new ID); under-voltage fault at 2.5 V (blocks recharging until a restart); fault at 4.20 V (too close to the 4.15 V charge end).
+- **Consequences:** receivers (Zombie-Slave, esp32VCU) must decode byte 6 bits 4-6 and DTC bit 7; until then Zombie-Slave sees only the nonzero DTC. The 1-s debounce is not confirmed against the cell datasheet. Undertemperature (charging below 0 °C) stays with the table (Q-08); bit 7 of byte 6 is reserved for it. The CMU plausibility limit for cell voltage is lowered from 2.0 V to 1.5 V (`SAFETY_LIMIT_DISCHARGE`, Q-39): only below 1.5 V does a reading count as implausible (module FAULT → BMS FAULT); between 1.5 and 2.7 V the pack stays chargeable.
+
 ## BMS-DEC-017 – A BMS fault is left only by a restart
 - **Status:** accepted (owner, 2026-12-17; final, not to be asked again)
 - **Requirements:** BMS-REQ-016, -009, -022

@@ -32,7 +32,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 |---|---|---|---|---|
 | BUG-01 | critical | Current limits sent to the VCU are always 0 A in normal operation | SIL TC-LIM-01, TC-LIM-05…-09 – **fixed (master), issue closed 2026-12-17** | [#85](https://github.com/Modellfan/TeensyVCU/issues/85) |
 | BUG-02 | critical | All lookup tables use descending axes; the interpolation needs ascending axes | SIL TC-LIM-02/-03, TC-SOC-05; U TC-LUT-01…-05, TC-SOH-06 – **fixed (master), issue closed 2026-12-17** | [#86](https://github.com/Modellfan/TeensyVCU/issues/86) |
-| BUG-03 | critical | No cell over-/under-voltage or over-temperature protection | SIL TC-PROT-01/-02/-03 | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
+| BUG-03 | – **fixed (master, 2026-12-17)** | No cell over-/under-voltage or over-temperature protection (BMS-DEC-018) | SIL TC-PROT-01/-02/-03 (pass) | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
 | BUG-04 | – **by design** (BMS-DEC-013), issue closed 2026-12-17 | VCU communication loss: contactors stay closed is required; balancing keeps the last vehicle state (no cell bleeds outside STANDBY/CHARGE) | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
 | BUG-05 | – issue closed 2026-12-17 | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | high | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04 (TC-CON-04 now checks the required waiting) | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
@@ -148,17 +148,17 @@ order, every grid point, every interval/cell midpoint and the clamping; with the
 gives 0 % at ≤ 3.40 V (cell data, not interpolation), and the R0 lookup is still fed by `BMS::soc`,
 which is never written (BUG-22).
 
-### BUG-03 – No cell voltage / temperature protection
+### BUG-03 – No cell voltage / temperature protection (fixed 2026-12-17, BMS-DEC-018)
 - **Where:** `src/settings.h:89-102` defines `SAFETY_LIMIT_CHARGE 4.25`, `SAFETY_LIMIT_DISCHARGE 1.5`,
   `OPERATING_LIMIT_*`, `OPERATION_LIMIT_MAX_TEMP 60` – none of them is used anywhere.
-  Only CMU plausibility (2.0 … 5.0 V, −40 … 80 °C) can trigger a fault.
+  Only CMU plausibility (2.0 … 5.0 V, now 1.5 … 5.0 V, −40 … 80 °C) can trigger a fault.
 - **Effect:** a cell at 4.30 V while charging, a cell at 2.5 V while driving or a module at
   65 °C causes no fault, no limit change and no contactor action. Charging only stops if the
   VCU/charger stops on its own. Current limits use only the *coldest* sensor
   (`battery_manager.cpp:278`), so a hot module never reduces the limit.
 - **Evidence:** SIL TC-PROT-01, -02, -03.
-- **Fix:** add warning/fault thresholds with debounce for cell V and T, reduce the limits to 0
-  (with warning on CAN), and open the contactors at the safety limits (see BUG-05).
+- **Fix (2026-12-17, BMS-DEC-018):** debounced warnings (0x41C byte 6 bits 4-6) and a latched fault
+  (DTC bit 7) for > 4.25 V and > 65 °C; under-voltage stays a warning; contactors stay closed (BMS-DEC-013).
 - **Partly addressed on `sil/soc-soh` (BMS-DEC-012):** the sent limits now go to 0 A at the
   operating voltage limits (derating) and from 60 °C (hottest sensor). Still missing: warning/fault,
   debounce, contactor reaction; TC-PROT-01…-03 stay xfail for that part.

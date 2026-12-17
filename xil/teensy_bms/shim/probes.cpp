@@ -24,6 +24,7 @@ extern "C" void xil_project_register_probes(void)
     // ---- BMS ----
     reg("bms.state", [] { return (double)battery_manager.get_state(); });
     reg("bms.dtc", [] { return (double)battery_manager.get_dtc(); });
+    reg("bms.cell_warnings", [] { return (double)battery_manager.get_cell_warnings(); });
     reg("bms.pack_voltage", [] { return battery_manager.get_pack_voltage(); });
     reg("bms.pack_voltage_valid", [] { return b(battery_manager.is_pack_voltage_valid()); });
     reg("bms.vehicle_state", [] { return (double)battery_manager.get_vehicle_state(); });

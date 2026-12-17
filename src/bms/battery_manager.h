@@ -36,7 +36,17 @@ public:
         DTC_BMS_SHUNT_FAULT = 1 << 4,
         DTC_BMS_PACK_VOLTAGE_MISMATCH = 1 << 5,
         DTC_BMS_PACK_VOLTAGE_INVALID = 1 << 6,
+        DTC_BMS_CELL_LIMIT = 1 << 7, // cell > 4.25 V or sensor > 65 degC (BMS-DEC-018)
     } DTC_BMS;
+
+    // Cell warnings in 0x41C byte 6 bits 4-6 (BMS-DEC-018, #87); bit 7 reserved.
+    enum CellWarning : uint8_t
+    {
+        CELL_WARN_OVERVOLTAGE = 1 << 0,
+        CELL_WARN_UNDERVOLTAGE = 1 << 1,
+        CELL_WARN_OVERTEMP = 1 << 2,
+    };
+    uint8_t get_cell_warnings() const { return cell_warnings; }
 
     // Balancing status in 0x41D byte 4 (BMS-REQ-020, #126, documentation/diagrams/balancing_status.png)
     enum BalancingStatus : uint8_t
@@ -228,6 +238,16 @@ private:
     void update_state_machine();
     void apply_contactor_request(); // VCU HV request, gated by the BMS state (#127)
     void update_pack_voltage_diagnostics();
+    void update_cell_protection();
+    struct Debounce
+    {
+        bool active = false;
+        uint32_t since_ms = 0;
+        bool update(bool condition, uint32_t now, uint32_t delay_ms);
+    };
+    Debounce warn_ov_, warn_uv_, warn_ot_, fault_ov_, fault_ot_;
+    uint8_t cell_warnings = 0;
+    bool cell_limit_fault = false;
     bool cmu_voltage_reference_ready = false;
     bool voltage_mismatch_pending = false;
     uint32_t voltage_mismatch_start_ms = 0;

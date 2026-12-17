@@ -123,6 +123,7 @@ void BMS::Task10Ms()
 void BMS::Task100Ms()
 {
     update_pack_voltage_diagnostics();
+    update_cell_protection();
     update_state_machine();
     apply_contactor_request();
     update_current_limits();
@@ -205,6 +206,49 @@ void BMS::update_pack_voltage_diagnostics()
     // These diagnostic bits alone do not command contactors or change BMS state.
 }
 
+bool BMS::Debounce::update(bool condition, uint32_t now, uint32_t delay_ms)
+{
+    if (!condition)
+    {
+        active = false;
+        return false;
+    }
+    if (!active)
+    {
+        active = true;
+        since_ms = now;
+    }
+    return static_cast<uint32_t>(now - since_ms) >= delay_ms;
+}
+
+// Cell voltage and temperature protection (BMS-REQ-014/-015, BMS-DEC-018, #87). The current limits
+// already reach 0 A at the warning thresholds (BMS-DEC-012); this adds the reports. Only valid cell
+// data (pack OPERATING) are evaluated.
+void BMS::update_cell_protection()
+{
+    const uint32_t now = millis();
+    const bool valid = batteryPack.getState() == BatteryPack::OPERATING;
+    const float v_max = batteryPack.get_highest_cell_voltage();
+    const float v_min = batteryPack.get_lowest_cell_voltage();
+    const float t_max = batteryPack.get_highest_temperature();
+
+    uint8_t warnings = 0;
+    if (warn_ov_.update(valid && v_max > CELL_WARN_OVERVOLTAGE_V, now, CELL_PROTECTION_DEBOUNCE_MS))
+        warnings |= CELL_WARN_OVERVOLTAGE;
+    if (warn_uv_.update(valid && v_min < CELL_WARN_UNDERVOLTAGE_V, now, CELL_PROTECTION_DEBOUNCE_MS))
+        warnings |= CELL_WARN_UNDERVOLTAGE;
+    if (warn_ot_.update(valid && t_max > CELL_WARN_OVERTEMP_C, now, CELL_PROTECTION_DEBOUNCE_MS))
+        warnings |= CELL_WARN_OVERTEMP;
+    cell_warnings = warnings;
+
+    // Undervoltage is never a fault: it would be latched and block recharging (owner, #87).
+    if (fault_ov_.update(valid && v_max > CELL_FAULT_OVERVOLTAGE_V, now, CELL_PROTECTION_DEBOUNCE_MS) ||
+        fault_ot_.update(valid && t_max > CELL_FAULT_OVERTEMP_C, now, CELL_PROTECTION_DEBOUNCE_MS))
+    {
+        cell_limit_fault = true; // latched; the BMS FAULT is left only by a restart (BMS-DEC-017)
+    }
+}
+
 void BMS::update_state_machine()
 {
     BatteryPack::STATE_PACK pack_state = batteryPack.getState();
@@ -227,8 +271,13 @@ void BMS::update_state_machine()
     // A BMS FAULT never opens the contactors (BMS-REQ-016, BMS-DEC-013).
     if (pack_state == BatteryPack::FAULT ||
         contactor_fault ||
-        shunt_state == ShuntState::FAULT)
+        shunt_state == ShuntState::FAULT ||
+        cell_limit_fault)
     {
+        if (cell_limit_fault)
+        {
+            dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_CELL_LIMIT);
+        }
         if (pack_state == BatteryPack::FAULT)
         {
             dtc = static_cast<DTC_BMS>(dtc | DTC_BMS_PACK_FAULT);
@@ -777,7 +826,7 @@ void BMS::send_battery_status_message()
     msg.data[3] = maxC >> 8;
     msg.data[4] = static_cast<uint8_t>(contactorManager.getState());
     msg.data[5] = static_cast<uint8_t>(dtc);
-    msg.data[6] = msg3_counter & 0x0F;
+    msg.data[6] = static_cast<uint8_t>((msg3_counter & 0x0F) | ((cell_warnings & 0x07) << 4)); // BMS-DEC-018
     msg.data[7] = 0;
     msg.data[7] = can_crc8(msg.data);
     send_message(&msg);

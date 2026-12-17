@@ -46,7 +46,7 @@ The 100-ms CAN transmission period stays unchanged.
 | 2-3 | Max Charge Current | `uint16` | A x 10 | 0-65535 | 0-6553.5 A (magnitude, always positive) |
 | 4 | Contactor State | `uint8` | enum | 0-7 | 0=INIT,1=OPEN,2=CLOSING_PRE,3=CLOSING_POS,4=CLOSED,5=OPENING_POS,6=OPENING_PRE,7=FAULT (state only) |
 | 5 | Fault Code | `uint8` | bitfield | 0-255 | BMS DTC flags (`BMS::DTC_BMS`) |
-| 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
+| 6 | Counter (4-bit) + cell warnings | `uint8` | bits 3-0 counter, bits 6-4 flags | | see byte 6 table below (BMS-DEC-018) |
 | 7 | CRC8 | `uint8` |  |  |  |
 
 Current firmware transmits `BMS::dtc` in MSG3 byte 5. The bit mapping is:
@@ -60,7 +60,20 @@ Current firmware transmits `BMS::dtc` in MSG3 byte 5. The bit mapping is:
 | 4 | `DTC_BMS_SHUNT_FAULT` | Shunt/current measurement reported fault. |
 | 5 | `DTC_BMS_PACK_VOLTAGE_MISMATCH` | Absolute U1-to-CMU-sum difference >10 V continuously for >=5 s. Clears on a valid comparison within 10 V. |
 | 6 | `DTC_BMS_PACK_VOLTAGE_INVALID` | No accepted U1, latest U1 status/range invalid, or last accepted U1 older than 100 ms. Clears on valid U1. |
-| 7 | (reserved) | Unused; transmit as 0. |
+| 7 | `DTC_BMS_CELL_LIMIT` | A cell above 4.25 V or a temperature sensor above 65 °C for 1 s; BMS FAULT, latched until restart. The warning bits in byte 6 show which limit (BMS-DEC-018). |
+
+Byte 6 (BMS-DEC-018, #87):
+
+| Bit | Name | Description |
+|-----|------|-------------|
+| 3-0 | Counter | 4-bit message counter |
+| 4 | Over-voltage warning | highest cell > 4.15 V for 1 s; charge limit 0 A |
+| 5 | Under-voltage warning | lowest cell < 2.70 V for 1 s; discharge limit at the 50 A floor; never a fault |
+| 6 | Over-temperature warning | hottest sensor > 60 °C for 1 s; charge 0 A, discharge 50 A floor |
+| 7 | (reserved) | transmit as 0 |
+
+Warnings clear when the condition is gone. They are evaluated only while the cell data are valid
+(pack OPERATING); without cell data all warning bits are 0.
 
 Voltage comparison runs every 100 ms after the pack first reaches OPERATING and
 only while U1 is valid and the negative contactor feedback is closed. Later CMU

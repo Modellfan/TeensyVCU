@@ -142,17 +142,17 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-014 – Cell voltage protection
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must react to cell voltages beyond the operating limits (4.15 V / 2.70 V, code) with a warning and a 0 A limit in the affected direction, and beyond the safety limits (4.25 V / 1.5 V… Q-07) with a fault (charge 0 A, discharge at the 50 A floor). The BMS does not open the contactors; the VCU must react to the fault (owner decision 2026-12-16, BMS-DEC-013). Thresholds are debounced (Q-07).
-- **Acceptance:** one cell at 4.30 V while charging → charge limit 0 A and fault, contactors stay closed; one cell at 2.5 V → discharge limit 50 A (floor) and warning.
-- **Implementation:** missing (BUG-03).
-- **Evidence:** SIL TC-PROT-01, TC-PROT-02 fail.
+- **Requirement:** The BMS must report a cell above 4.15 V or below 2.70 V for 1 s as a warning on CAN, with the limit in that direction at 0 A (discharge: 50 A floor). A cell above 4.25 V for 1 s is a fault (DTC, BMS FAULT, charge 0 A, discharge at the 50 A floor). Under-voltage is never a fault, so that the pack can still be charged; only a reading below 1.5 V counts as implausible (CMU fault, Q-39). The BMS does not open the contactors; the VCU must react (BMS-DEC-013). Levels and signals: BMS-DEC-018.
+- **Acceptance:** one cell at 4.30 V while charging → charge 0 A, DTC bit 7, BMS FAULT, contactors stay closed; 4.20 V → warning only, cleared below 4.15 V, not before 1 s; one cell at 2.5 V → discharge 50 A and warning, no fault.
+- **Implementation:** yes (BMS-DEC-018, #87).
+- **Evidence (2026-12-17, master):** SIL TC-PROT-01, -01b, -02, -02b passed.
 
 ### BMS-REQ-015 – Temperature protection
 - **Type:** safety · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must reduce the permitted currents to 0 A above 60 °C (OPERATION_LIMIT_MAX_TEMP, code) and below the charge temperature limit (Q-08), and react with a fault beyond the safety limits.
-- **Acceptance:** one module at 65 °C → both limits 0 A and warning on CAN.
-- **Implementation:** missing (BUG-03).
-- **Evidence:** SIL TC-PROT-03 fails.
+- **Requirement:** The BMS must reduce the permitted currents to 0 A (discharge: 50 A floor) above 60 °C at the hottest sensor and below the charge temperature limit (Q-08), report a warning on CAN above 60 °C for 1 s, and a fault above 65 °C for 1 s (BMS-DEC-018).
+- **Acceptance:** one module at 63 °C → charge 0 A, discharge 50 A, warning, no fault; 68 °C for > 1 s → DTC bit 7 and BMS FAULT, latched after cooling; a 0.5 s spike → nothing.
+- **Implementation:** yes for high temperature (BMS-DEC-018, #87); undertemperature only via the charge table (Q-08).
+- **Evidence (2026-12-17, master):** SIL TC-PROT-03, -03b, -03c passed.
 
 ### BMS-REQ-016 – Fault reaction and safe state
 - **Type:** safety · **Priority:** must · **Status:** draft

@@ -14,7 +14,7 @@
 //CMU Settings
 #define CMU_MAX_INTERNAL_WARNING_TEMPERATURE 70.00f
 #define CMU_MAX_DELTA_MODULE_CELL_VOLTAGE 5.00f
-#define CMU_MIN_PLAUSIBLE_VOLTAGE 2.00f
+#define CMU_MIN_PLAUSIBLE_VOLTAGE 1.50f // = SAFETY_LIMIT_DISCHARGE; deeper cells stay chargeable (Q-39)
 #define CMU_MAX_PLAUSIBLE_VOLTAGE 5.00f
 #define CMU_MAX_PLAUSIBLE_TEMPERATURE 80.00f
 #define CMU_MIN_PLAUSIBLE_TEMPERATURE -40.00f
@@ -124,6 +124,16 @@
 // Plausible cell data for the limit calculation; outside -> limit 0 A (limp home in FAULT).
 #define BMS_LIMIT_CELL_V_VALID_MIN 0.5f
 #define BMS_LIMIT_CELL_V_VALID_MAX 5.0f
+
+// Cell protection (BMS-REQ-014/-015, BMS-DEC-018, #87). Warnings go to 0x41C byte 6 bits 4-6, the
+// faults set DTC_BMS_CELL_LIMIT and BMS FAULT (latched until restart, BMS-DEC-017).
+// Undervoltage is never a fault: a latched fault would block recharging the pack.
+#define CELL_WARN_OVERVOLTAGE_V      OPERATING_LIMIT_CHARGE     // > 4.15 V
+#define CELL_WARN_UNDERVOLTAGE_V     OPERATING_LIMIT_DISCHARGE  // < 2.70 V
+#define CELL_WARN_OVERTEMP_C         OPERATION_LIMIT_MAX_TEMP   // > 60 degC (hottest sensor)
+#define CELL_FAULT_OVERVOLTAGE_V     SAFETY_LIMIT_CHARGE        // > 4.25 V
+#define CELL_FAULT_OVERTEMP_C        65.0f                      // > 65 degC (hottest sensor)
+#define CELL_PROTECTION_DEBOUNCE_MS  1000UL
 
 // Internal resistance online estimation parameters
 #define IR_ESTIMATION_CURRENT_STEP_THRESHOLD 1.0f

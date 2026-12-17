@@ -72,7 +72,7 @@ for SavvyCAN and the ZombieVerter side? **Recommendation:** yes.
 
 ## Block 4 – Safety reactions (the important block, 20–30 min)
 
-**Q-07 Cell voltage limits and reactions.** Proposal:
+**Q-07 Cell voltage limits and reactions – decided 2026-12-17 → BMS-DEC-018.** Proposal accepted with fault 4.25 V and no under-voltage fault (warning only). Original proposal:
 | Level | Charge side | Discharge side | Reaction |
 |---|---|---|---|
 | derate | 4.00 → 4.15 V | 3.50 → 2.70 V | linear (exists) |
@@ -80,7 +80,7 @@ for SavvyCAN and the ZombieVerter side? **Recommendation:** yes.
 | fault | > 4.20 V for 1 s | < 2.50 V for 2 s | fault, open contactors (when current low / after T) |
 Datasheet values (Samsung SDI 94 Ah): please confirm the safety limits (settings.h has 4.25 / 1.5 V).
 
-**Q-08 Temperature limits.** *Partly decided 2026-12-16 → BMS-DEC-012: hottest sensor derates 45 → 60 °C to 0 A. Open: fault at 65 °C? charging below 0 °C only per table?* Charging below 0 °C: limit from table only, or forbidden? High
+**Q-08 Temperature limits.** *Partly decided 2026-12-16 → BMS-DEC-012: hottest sensor derates 45 → 60 °C to 0 A; 2026-12-17 → BMS-DEC-018: warning > 60 °C, fault > 65 °C. Open: charging below 0 °C only per table?* Charging below 0 °C: limit from table only, or forbidden? High
 temperature: derate from 45 °C, 0 A at 60 °C, fault at 65 °C? Use hottest sensor for high-T
 limits (proposal in BMS-REQ-013)?
 
@@ -192,6 +192,12 @@ would not prevent the re-close. The manager leaves FAULT only by a BMS restart. 
 
 **Q-38 SDU contactor drivers after a drop-out – answered.** The SDU never releases its contactor
 drivers (owner, 2026-12-17).
+
+**Q-39 Deeply discharged cell below 2.0 V – decided 2026-12-17 (owner): plausibility limit lowered to 1.5 V; recorded in BMS-DEC-018.** Under-voltage is only a warning (BMS-DEC-018) so that
+the pack stays chargeable. A cell below 2.0 V (`CMU_MIN_PLAUSIBLE_VOLTAGE`) is however treated as
+an implausible reading: module FAULT → BMS FAULT, latched (BMS-DEC-017), no closing until a restart,
+and after the restart again FAULT. Keep it so (a cell this low should not be charged without a
+manual check), or lower the plausibility limit to e.g. 1.5 V (`SAFETY_LIMIT_DISCHARGE`)?
 
 ## Review findings that need no decision (FYI)
 - The uncommitted changes in `current.h`, `coulomb_counting.cpp`, `battery_manager.*` work as
