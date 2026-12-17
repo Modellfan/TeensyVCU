@@ -226,6 +226,7 @@ private:
 
     //         // State maschine updating
     void update_state_machine();
+    void apply_contactor_request(); // VCU HV request, gated by the BMS state (#127)
     void update_pack_voltage_diagnostics();
     bool cmu_voltage_reference_ready = false;
     bool voltage_mismatch_pending = false;
@@ -260,6 +261,7 @@ private:
     float max_charge_current;
     float max_discharge_current;
     bool ready_to_shutdown;
+    bool vcu_hv_request; // 0x437 byte 2 of the last valid frame
     //         const char *getStateString();
     //         String getDTCString();
 };

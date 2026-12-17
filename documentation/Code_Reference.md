@@ -76,7 +76,8 @@ monitoring.
 
 ![Contactor manager state machine](diagrams/contactor_manager.png)
 
-State numbers = 0x41C byte 4. Faults while CLOSED keep the coils on (BMS-DEC-013); drop-out
+State numbers = 0x41C byte 4. Close requests are passed on only while the BMS is OPERATING (#127).
+Faults while CLOSED keep the coils on (BMS-DEC-013); drop-out
 while closed is analysed in `FMEA_contactor_dropout.md` (BUG-42).
 
 | Method | Description |
@@ -116,6 +117,11 @@ while closed is analysed in `FMEA_contactor_dropout.md` (BUG-42).
   delta metrics used elsewhere in the firmware.
 
 ### High-Level Battery Management (`src/bms/battery_manager.*`)
+
+![BMS state machine](diagrams/bms_state.png)
+
+State numbers = 0x41D byte 5; "fault" = pack, shunt or contactor fault. Contactors close only in
+OPERATING (`apply_contactor_request()`, #127).
 
 The `BMS` class bridges the pack, shunt, contactor manager, and vehicle control
 unit (VCU).

@@ -42,6 +42,7 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     current_limit_final = 0.0f;
     current_limit_last_state = INIT;
     ready_to_shutdown = false;
+    vcu_hv_request = false;
     vehicle_state = STATE_SLEEP;
     last_vehicle_state = STATE_SLEEP;
     msg1_counter = 0;
@@ -123,6 +124,7 @@ void BMS::Task100Ms()
 {
     update_pack_voltage_diagnostics();
     update_state_machine();
+    apply_contactor_request();
     update_current_limits();
     send_battery_status_message();
 }
@@ -259,7 +261,12 @@ void BMS::update_state_machine()
         break;
 
     case SHUTDOWN:
-        // Stay in forced shutdown until power cycle or explicit reset.
+        // The BMS kept its power (ignition or another wake source held Kl.15v): the shutdown request
+        // has been withdrawn, so this is a normal start attempt (owner, #127, BUG-43).
+        if (!ready_to_shutdown)
+        {
+            state = INIT;
+        }
         break;
 
     case FAULT:
@@ -271,6 +278,32 @@ void BMS::update_state_machine()
 // ###############################################################################################################################################################################
 //   Battery Management Functions
 // ###############################################################################################################################################################################
+
+// Contactors close only while the BMS is OPERATING (owner, #127, BMS-REQ-010): in INIT, FAULT and
+// SHUTDOWN a close is never started or continued, whatever requested it (VCU or console). Contactors
+// that are already closed stay closed (BMS-DEC-013); they open only on the VCU's open request.
+// Without valid VCU frames the last target is kept (BMS-REQ-011), so bench console commands work.
+void BMS::apply_contactor_request()
+{
+    // The VCU's open request always passes, in every BMS state.
+    if (!vcu_timeout && !vcu_hv_request)
+    {
+        contactorManager.open();
+        return;
+    }
+    if (state != OPERATING)
+    {
+        if (contactorManager.getState() != Contactormanager::CLOSED)
+        {
+            contactorManager.open();
+        }
+        return;
+    }
+    if (!vcu_timeout)
+    {
+        contactorManager.close();
+    }
+}
 
 void BMS::update_soc_coulomb_counting()
 {
@@ -674,14 +707,12 @@ void BMS::read_message()
                 last_vehicle_state = new_vehicle_state;
 
                 ready_to_shutdown = msg.data[1];
-                if (msg.data[2])
-                    contactorManager.close();
-                else
-                    contactorManager.open();
+                vcu_hv_request = (msg.data[2] != 0);
 
                 vcu_counter = msg.data[6] & 0x0F;
                 last_vcu_msg = millis();
                 vcu_timeout = false;
+                apply_contactor_request();
             }
         }
     }

@@ -2,7 +2,7 @@
 
 `*.mmd` are the Mermaid sources, `*.png` the rendered images used in the documentation:
 `balancing_status` (0x41D byte 4, CAN_Message_Packing.md) and `contactor_manager` (0x41C byte 4,
-Code_Reference.md).
+Code_Reference.md) and `bms_state` (0x41D byte 5, Code_Reference.md).
 After changing a source, render it again and commit both:
 
 ```

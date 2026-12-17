@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from .conftest import (BMS_FAULT, CM_CLOSED, CM_CLOSING_POS, CM_FAULT, CM_OPEN, boot, close_hv, g, xfail_bug)
+from .conftest import (BMS_FAULT, BMS_INIT, BMS_OPERATING, BMS_SHUTDOWN, CM_CLOSED, CM_CLOSING_POS, CM_FAULT, CM_OPEN, boot,
+                       close_hv, g, xfail_bug)
 
 
 def coil_edges(bench, signal, until):
@@ -251,4 +252,67 @@ def test_tc_con_19_no_reclose_without_precharge_after_supply_loss(bench):
     bench.set("hv.coil_supply", True)
     bench.run_for(1.0)
     assert bench.nodes["hv"].signals()["pos_closed"] == 0
+
+
+def test_tc_con_20_no_close_in_init(bench):
+    """TC-CON-20 (#127): an HV request while the BMS is still INIT (no CMU data) starts no closing;
+    the contactors close once the BMS is OPERATING."""
+    bench.set("cmu.all_silent", True)
+    bench.set("vcu.vehicle_state", 2)  # HV_CONNECTING
+    bench.set("vcu.close_contactors", True)
+    bench.run_for(3.0)
+    assert g(bench, "dut.bms.state") == BMS_INIT
+    assert g(bench, "dut.contactor.state") == CM_OPEN
+    assert not bench.io.get("pre_coil") and not bench.io.get("pos_coil")
+    bench.set("cmu.all_silent", False)
+    assert bench.run_until(lambda: g(bench, "dut.bms.state") == BMS_OPERATING, 5.0)
+    assert bench.run_until(lambda: g(bench, "dut.contactor.state") == CM_CLOSED, 6.0)
+
+
+def test_tc_con_21_no_close_in_fault(bench):
+    """TC-CON-21 (#127): with the BMS in FAULT (cell fault) an HV request starts no closing."""
+    boot(bench)
+    bench.set("pack.fault_cell_module", 3)
+    bench.set("pack.fault_cell_index", 2)
+    bench.set("pack.fault_cell_v_offset", 2.0)
+    assert bench.run_until(lambda: g(bench, "dut.bms.state") == BMS_FAULT, 5.0)
+    bench.set("vcu.close_contactors", True)
+    bench.run_for(4.0)
+    assert g(bench, "dut.contactor.state") == CM_OPEN
+    assert not bench.io.get("pre_coil") and not bench.io.get("pos_coil")
+
+
+def test_tc_con_22_shutdown_withdrawn_is_a_new_start(bench):
+    """TC-CON-22 (#127, BUG-43): shutdown request for 1 s, then withdrawn while the BMS keeps power ->
+    the BMS starts again (INIT -> OPERATING), closes on request and sends normal limits."""
+    boot(bench)
+    bench.set("vcu.shutdown", True)
+    assert bench.run_until(lambda: g(bench, "dut.bms.state") == BMS_SHUTDOWN, 0.5)
+    bench.set("vcu.close_contactors", True)
+    bench.run_for(1.0)
+    assert g(bench, "dut.contactor.state") == CM_OPEN  # no close while SHUTDOWN
+    bench.set("vcu.shutdown", False)
+    bench.set("vcu.vehicle_state", 7)  # CHARGE
+    assert bench.run_until(lambda: g(bench, "dut.bms.state") == BMS_OPERATING, 3.0)
+    assert bench.run_until(lambda: g(bench, "dut.contactor.state") == CM_CLOSED, 6.0)
+    bench.run_for(2.0)
+    assert g(bench, "dut.bms.max_charge_current") > 0.0
+
+
+def test_tc_con_23_fault_while_closing_aborts(bench):
+    """TC-CON-23 (#127): the BMS goes to FAULT during precharge -> the close is not continued, the
+    positive coil never switches on and the precharge coil is switched off."""
+    boot(bench)
+    bench.set("vcu.close_contactors", True)
+    assert bench.run_until(lambda: bench.io.get("pre_coil"), 1.0)
+    bench.set("cmu.all_silent", True)
+    assert bench.run_until(lambda: g(bench, "dut.bms.state") == BMS_FAULT, 5.0)
+    pos_seen = False
+    t_end = bench.t + 5.0
+    while bench.t < t_end:
+        bench.step()
+        pos_seen = pos_seen or bool(bench.io.get("pos_coil"))
+    assert not pos_seen
+    assert not bench.io.get("pre_coil")
+    assert g(bench, "dut.contactor.state") == CM_OPEN
 

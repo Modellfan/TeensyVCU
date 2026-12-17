@@ -31,15 +31,23 @@ then move; MIT if you want to reuse it in non-GPL projects.
 the CRC table and `PACK_WAIT_FOR_NUM_MODULES 7`. Correct? Will an 8th module ever come? (affects
 BUG-13 urgency).
 
-**Q-03 Negative contactor and supplies – partially answered.** Negative-contactor
-control and normal open states are confirmed in BMS-DEC-006 / owner comment #127.
-Still open: how are Teensy/BMS and IVT-S powered/woken, can either remain powered
-alone, what cuts BMS power after shutdown, and what drives pin 6? Found in the owner documentation
-(2026-12-17): pin 6 senses the separately fused "Fuse 12V Contactor" (LVDU FU_Contactor); an
-coil plus is on fuse S1 15 A from Kl.15v (relay R1 or ignition via diode; BMS on
-the same Kl.15v via S5, fuse box schematic rev 1.0); coil minus runs through the BMS low-side driver and in
-parallel through the SDU low-side driver, both must release to open (owner); the emergency switch only
-puts the SDU into emergency mode and does not open the contactors (owner). See `documentation/FMEA_contactor_dropout.md`.
+**Q-03 Negative contactor and supplies – answered (2026-12-17).** From the fuse box schematic
+(rev 1.0, 2025-04-10) and Zombie-Slave `include/lvdu.h`:
+- BMS (fuse S5 "FU_BMS"), contactor coil plus (S1 "FU_Contactor") and Zombie-Slave (S16 "FU_sVCU")
+  are all on **Kl.15v** = relay R1 or ignition Kl.X through diode U18. R1 is driven by Zombie-Slave
+  `vcu_out` (SG_VCU_Out), SG_TCU_Trig or SG_FOCCCI_Trig.
+- `vcu_out` is on in every vehicle state except SLEEP. Power-down: STANDBY for 10 s without balancing
+  (or 12 V low, or ERROR with ignition off) -> FORCE_VCU_SHUTDOWN: 0x437 byte 1 = 1 for
+  `LVDU_force_vcu_shutdown_delay` (1000 ms) -> SLEEP: `vcu_out` off. Kl.15v and the BMS stay powered if
+  the ignition is on or the TCU/FOCCCI trigger holds R1.
+- Wake: ignition, TCU or FOCCCI trigger switch Kl.15v on; Zombie-Slave goes SLEEP -> STANDBY at once and
+  holds R1 through `vcu_out`.
+- Coil minus runs through the BMS and in parallel through the SDU low-side driver (owner); the
+  emergency switch only puts the SDU into emergency mode.
+- IVT-S: same supply as the BMS (owner, 2026-12-17).
+- Negative contactor coil: on Kl.15v (owner, 2026-12-17), not on `condition_out` as noted in #127.
+  `condition_out` (SG_Cond) switches relays R4-R6: 12Vext, pumps, valves, thermal control, DC/DC,
+  charger.
 
 **Q-04 VCU.** Is the partner a ZombieVerter with a custom BMS module for 0x437/0x41A…0x41E?
 Which firmware/branch? Does it react to the limits in 0x41C? (Today they are 0 A, BUG-01 – does

@@ -72,6 +72,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-40 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
 | BUG-41 | medium | Shunt restart while the BMS runs: As counter jump is taken over (SOC jump, stale SOH anchor); every shunt fault edge writes the EEPROM | SIL TC-SOC-13 – **fixed on `sil/soc-soh`** | – (not filed yet) |
 | BUG-42 | high – **accepted** (owner 2026-12-17) | Coil supply lost while closed: coils stay commanded, contactors re-close without precharge when the supply returns; 0x41C shows CLOSED meanwhile | SIL TC-CON-19 (xfail) | [#125](https://github.com/Modellfan/TeensyVCU/issues/125) (found there) |
+| BUG-43 | medium – **fixed** | SHUTDOWN is latched until power cycle; if Kl.15v stays on (ignition, TCU/FOCCCI trigger) the BMS keeps charge 0 A / discharge 50 A in the next drive or charge | SIL TC-CON-22 | [#127](https://github.com/Modellfan/TeensyVCU/issues/127) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -322,6 +323,19 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   (`documentation/FMEA_contactor_dropout.md`). TC-CON-19 stays xfail to document the risk.
 
 ## Medium
+
+### BUG-43 – SHUTDOWN stays latched while the BMS keeps power
+- **Where:** `battery_manager.cpp` `update_state_machine()`: 0x437 byte 1 = 1 -> SHUTDOWN, left only by
+  a power cycle.
+- **What:** Zombie-Slave sends byte 1 = 1 for 1 s (FORCE_VCU_SHUTDOWN) and then drops `vcu_out`. The
+  BMS loses power only if nothing else holds Kl.15v. With the ignition switched on in that second, or
+  the TCU/FOCCCI trigger holding relay R1, the BMS stays on in SHUTDOWN. Zombie-Slave goes SLEEP ->
+  STANDBY -> READY/CHARGE as usual and the contactors close, but the BMS sends charge 0 A and discharge
+  50 A: no charging, no regen, limp-home power.
+- **Evidence:** SIL 2026-12-17 (scratch run): byte 1 = 1 for 1 s, then 0, vehicle CHARGE, close request
+  -> BMS state SHUTDOWN, charge 0 A, discharge 50 A, contactors CLOSED after 8 s.
+- **Fix (2026-12-17, owner decision #127):** when byte 1 returns to 0 the BMS goes SHUTDOWN -> INIT
+  (normal start attempt). TC-CON-22 passed. Related: #102 (latched faults).
 
 ### BUG-13 – Battery CAN reader too slow for 8 modules
 - **Where:** `comms_bms.cpp:78` 2 ms task, `pack.cpp:178` reads **one** frame per call.

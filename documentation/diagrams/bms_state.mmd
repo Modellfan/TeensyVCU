@@ -1,0 +1,28 @@
+%% BMS state, 0x41D byte 5 (BMS::update_state_machine(), every 100 ms; #127, BMS-DEC-013).
+%% fault = pack, shunt or contactor fault.
+%% Render: see README.md in this folder.
+stateDiagram-v2
+  direction TB
+  state "0 · INIT" as INIT
+  state "1 · OPERATING" as OPERATING
+  state "2 · SHUTDOWN" as SHUTDOWN
+  state "3 · FAULT" as FAULT
+
+  [*] --> INIT : power-up
+  INIT --> OPERATING : CMUs, shunt, contactors ok
+  OPERATING --> SHUTDOWN : shutdown request
+  INIT --> SHUTDOWN : shutdown request
+  SHUTDOWN --> INIT : request withdrawn, power kept
+  INIT --> FAULT : fault
+  OPERATING --> FAULT : fault
+  SHUTDOWN --> FAULT : fault
+  FAULT --> [*] : power cycle only
+
+  classDef idle fill:#eef2f5,stroke:#5b6670,color:#1d2228
+  classDef done fill:#dff3e6,stroke:#2e8b57,color:#1d2228
+  classDef warn fill:#fff2cc,stroke:#b8930b,color:#1d2228
+  classDef off fill:#f6dcdc,stroke:#b03a3a,color:#1d2228
+  class INIT idle
+  class OPERATING done
+  class SHUTDOWN warn
+  class FAULT off

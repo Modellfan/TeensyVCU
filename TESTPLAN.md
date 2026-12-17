@@ -31,7 +31,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-007 | TC-CON-01 sequence, TC-CON-11, TC-CON-12 timed + short, TC-CON-13 match + short | S | 3 passed; TC-CON-12 xfail (BUG-17) |
 | BMS-REQ-008 | TC-CON-02 open sequence, TC-CON-03 no open under load, TC-CON-04 persisting load, TC-FLT-04 shunt lost | S | 2 passed; 2 xfail (BUG-06) |
 | BMS-REQ-009 | TC-CON-05 welded, TC-CON-06 fails to close, TC-CON-07 negative lost while closed (coils stay on until open request), TC-CON-08 supply, TC-CON-15 DTC accumulation, TC-CON-16 precharge relay, TC-CON-18 aux contact glitch while closed, TC-CON-19 no re-close without precharge after supply loss | S | 2026-12-16 (`sil/soc-soh`): 6 passed; TC-CON-15 xfail (BUG-16); TC-CON-19 xfail (BUG-42, 2026-12-17) |
-| BMS-REQ-010 | TC-CON-01 command latency | S | passed |
+| BMS-REQ-010 | TC-CON-01 command latency, TC-CON-20 no close in INIT, TC-CON-21 no close in FAULT, TC-CON-23 FAULT during precharge aborts the close (#127) | S | passed; TC-CON-20/-21/-23 2026-12-17 |
 | BMS-REQ-011 | TC-VCU-01 CRC, TC-VCU-02 timeout flag, TC-VCU-03 range, TC-FLT-01 contactors stay closed on VCU loss | S | 2026-12-16 (`sil/soc-soh`): 3 passed; TC-VCU-03 xfail (BUG-20) |
 | BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks, TC-CAN-08 contactor telemetry outside SDO (added 2026-12-16; result below) | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
 | BMS-REQ-013 | TC-LIM-01 limits sent, TC-LIM-02 table (5 points), TC-LIM-03 cold derating, TC-LIM-04 voltage derating, TC-LIM-05 sent limit = chain, TC-LIM-06 ramp up ≤ 20 A/s / down at once, TC-LIM-07 high-temperature derating, TC-LIM-08 invalid cell data + limp home, TC-LIM-09 shutdown 0 A, TC-FLT-03 limp home; U: TC-LUT-01 axes ascending, TC-LUT-02 every point/midpoint of the four current-limit tables | U/S | 2026-12-16 (`sil/soc-soh`): all passed |
@@ -45,7 +45,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-012 (#125) | TC-CAN-09 firmware info 0x421 | S | 2026-12-17: passed |
 | BMS-REQ-026 | TC-NRG-01 out/in split, TC-NRG-02 frame 0x420, TC-NRG-03 BMS restart and receiver rule, TC-NRG-04 power frames missing, TC-NRG-05 shunt silent 2 s, TC-NRG-06 Wh counter overflow (both directions), TC-NRG-07 shunt restart jump | S | 2026-12-17: TC-NRG-01…07 passed |
 | BMS-REQ-021 | TC-HMI-01 remaining energy, TC-HMI-02 time/sign | S | 2026-12-16 (`sil/soc-soh`): TC-HMI-01 passed; TC-HMI-02 xfail (BUG-08) |
-| BMS-REQ-022 | TC-SYS-01 start-up, TC-CON-17 reset with HV on | S | passed; P open (real boot time) |
+| BMS-REQ-022 | TC-SYS-01 start-up, TC-CON-17 reset with HV on, TC-CON-22 shutdown withdrawn = new start (#127, BUG-43) | S | passed; TC-CON-22 2026-12-17; P open (real boot time) |
 | BMS-REQ-023 | TC-XIL-02 console via API, TC-FLT-10 `cs` | S | 1 passed; TC-FLT-10 xfail (BUG-14) |
 | BMS-REQ-024 | TC-WDT-01 blocked loop → reset (needs watchdog model in the harness) | S/P | open |
 
