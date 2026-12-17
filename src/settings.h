@@ -51,6 +51,9 @@
 #define CONTACTOR_PRECHARGE_STRATEGY_DEFAULT CONTACTOR_PRECHARGE_STRATEGY_TIMED_DELAY
 
 #define CONTACTOR_PRECHARGE_MATCH_TIMEOUT_MS 3000UL
+// Close request with the negative contactor still open (it is on Kl.15v and may close slightly after
+// the BMS starts): wait this long before the request becomes a fault; no precharge meanwhile (BUG-09).
+#define CONTACTOR_NEGATIVE_WAIT_MS 1000UL
 
 #define CONTACTOR_POWER_SUPPLY_IN_PIN 6
 

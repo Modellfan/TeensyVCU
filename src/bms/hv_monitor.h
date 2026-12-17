@@ -40,39 +40,24 @@ public:
     param::hv_monitor_dtc = _dtc;
   }
 
+  // U1 below 10 V (no frame yet, or the negative contactor is open) only makes the information
+  // invalid (INIT) and recovers by itself; only a shunt fault is a FAULT (BMS-REQ-006, BUG-09).
+  // DTC_HVM_INVALID_IN_VOLTAGE shows the current condition, it is not latched.
   void update() {
     if (param::state == ShuntState::FAULT) {
       _state = HVMonitorState::FAULT;
-      param::voltage_matched = false;
-      param::hv_monitor_delta_voltage = 0.0f;
-      return;
+    } else if (param::state != ShuntState::OPERATING) {
+      _state = HVMonitorState::INIT;
+    } else if (param::u_input_hvbox < HV_MONITOR_MIN_INPUT_VOLTAGE) {
+      _state = HVMonitorState::INIT;
+    } else {
+      _state = HVMonitorState::OPERATING;
     }
 
-    if (param::state == ShuntState::OPERATING &&
-        param::u_input_hvbox < HV_MONITOR_MIN_INPUT_VOLTAGE) {
-      setDtcFlag_(DTC_HVM_INVALID_IN_VOLTAGE);
-      _state = HVMonitorState::FAULT;
-      param::voltage_matched = false;
-      param::hv_monitor_delta_voltage = 0.0f;
-      param::hv_monitor_state = _state;
-      return;
-    }
-
-    switch (_state) {
-      case HVMonitorState::INIT:
-        if (param::state == ShuntState::OPERATING) {
-          _state = HVMonitorState::OPERATING;
-        }
-        break;
-      case HVMonitorState::OPERATING:
-        if (param::state != ShuntState::OPERATING) {
-          _state = HVMonitorState::INIT;
-        }
-        break;
-      case HVMonitorState::FAULT:
-        break;
-    }
-
+    const bool input_invalid = param::state == ShuntState::OPERATING &&
+                               param::u_input_hvbox < HV_MONITOR_MIN_INPUT_VOLTAGE;
+    _dtc = input_invalid ? DTC_HVM_INVALID_IN_VOLTAGE : DTC_HVM_NONE;
+    param::hv_monitor_dtc = _dtc;
     param::hv_monitor_state = _state;
 
     if (_state == HVMonitorState::OPERATING) {
@@ -91,11 +76,6 @@ public:
 private:
   float calculateDeltaVoltage_() const {
     return std::fabs(param::u_input_hvbox - param::u_output_hvbox);
-  }
-
-  void setDtcFlag_(HVMonitorDTC flag) {
-    _dtc = static_cast<HVMonitorDTC>(_dtc | flag);
-    param::hv_monitor_dtc = _dtc;
   }
 
   HVMonitorState _state;

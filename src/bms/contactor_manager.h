@@ -85,6 +85,8 @@ private:
     DTC_COM _dtc;
 
     bool _negativeContactor_closed;
+    bool _negativeWaitActive = false;     // close requested, waiting for the negative contactor
+    unsigned long _negativeWaitStart = 0;
     bool _contactorVoltage_available;
     PrechargeStrategy _prechargeStrategy;
     float _positiveOpenCurrentLimit_A;

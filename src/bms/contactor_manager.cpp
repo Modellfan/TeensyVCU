@@ -46,10 +46,7 @@ void Contactormanager::initialise()
         enterFaultState(DTC_COM_PRECHARGE_CONTACTOR_FAULT);
     }
 
-    if (_negativeContactor_closed == false)
-    {
-        enterFaultState(DTC_COM_NEGATIVE_CONTACTOR_FAULT);
-    }
+    // An open negative contactor without HV demand is no fault (BMS-REQ-009/-022, BUG-09).
 
     if (_contactorVoltage_available == false)
     {
@@ -102,7 +99,12 @@ void Contactormanager::update()
         reportFault_(DTC_COM_PRECHARGE_CONTACTOR_FAULT);
     }
 
-    if (_negativeContactor_closed == false)
+    // The negative contactor is supervised only under HV demand (BMS-REQ-009, BUG-09); a close
+    // request while it is open is handled in the OPEN state.
+    const bool hvSequenceActive = _currentState == CLOSING_PRECHARGE ||
+                                  _currentState == CLOSING_POSITIVE ||
+                                  _currentState == CLOSED;
+    if (_negativeContactor_closed == false && hvSequenceActive)
     {
         reportFault_(DTC_COM_NEGATIVE_CONTACTOR_FAULT);
     }
@@ -120,11 +122,28 @@ void Contactormanager::update()
     case OPEN:
         if (_targetState == CLOSED)
         {
+            if (_negativeContactor_closed == false)
+            {
+                // No precharge against an open negative contactor; fault if it does not close.
+                if (!_negativeWaitActive)
+                {
+                    _negativeWaitActive = true;
+                    _negativeWaitStart = millis();
+                }
+                else if (millis() - _negativeWaitStart > CONTACTOR_NEGATIVE_WAIT_MS)
+                {
+                    _negativeWaitActive = false;
+                    enterFaultState(DTC_COM_NEGATIVE_CONTACTOR_FAULT);
+                }
+                break;
+            }
+            _negativeWaitActive = false;
             _prechargeContactor.close();
             _currentState = CLOSING_PRECHARGE;
         }
-        else if (_targetState == OPEN)
+        else
         {
+            _negativeWaitActive = false;
         }
         break;
 

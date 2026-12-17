@@ -76,8 +76,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must provide the information "DC link precharged" = |U1 − U2| ≤ 5 V (code), based on valid, fresh U1/U2 values. A missing measurement makes the information invalid but must not block the function permanently.
 - **Acceptance:** start-up with any order of the first shunt frames → HV monitor OPERATING within 1 s; U1 < 10 V because the negative contactor is open → information invalid, recovers when the contactor closes. An open negative contactor without HV demand is normal and must not latch a fault (owner decision #127, 2026-12-16).
-- **Implementation:** latches FAULT (BUG-09).
-- **Evidence:** SIL TC-CON-11 passed (normal case); TC-FLT-08 fails.
+- **Implementation:** yes (BUG-09 fixed): U1 < 10 V → invalid (INIT), recovers; FAULT only on a shunt fault.
+- **Evidence (2026-12-17, master):** SIL TC-CON-11, TC-FLT-08, TC-FLT-09, TC-CON-10 passed.
 
 ### Contactors
 
@@ -99,8 +99,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** safety · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must supervise the auxiliary contacts of the precharge and positive contactors, the negative contactor input and the coil supply input. It must detect: contactor closed at start-up, unexpected open/close, not closed within 1 s, not opened within 1 s (welded), coil supply missing and unexpected negative-contactor loss during HV demand. Negative open without HV demand must not latch a fault and must permit a subsequent start (#127); with the negative contactor on Kl.15v (BMS-DEC-006) it should be closed whenever the BMS is powered, so an open negative points to a wiring or contactor fault. All detected fault causes are reported (not only the last one). Faults during closing, opening or while open switch both coils off. A fault detected while the contactors are closed keeps the coils on, is reported (contactor DTC, BMS FAULT) and the contactors open only on the VCU's open request; afterwards the manager stays in FAULT (owner decision 2026-12-16, BMS-DEC-013). Feedback changes are debounced (100 ms, code).
 - **Acceptance:** fails to close, welded (on opening), supply lost while open → manager FAULT with the matching DTC within 1.2 s, coils off; negative open or aux contact glitch while closed → DTC and BMS FAULT within 0.5 s, coils stay on, open request → coils off, manager FAULT; two simultaneous causes → both bits set. Boot with negative feedback open and no HV demand → no latched fault, a later start remains possible.
-- **Implementation:** hold-on-fault while closed yes on `sil/soc-soh`; negative-open handling is still unconditional and violates the normal-open policy (#102, BUG-18); DTC overwritten outside CLOSED (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
-- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-CON-05/-06/-07/-08/-18 passed; TC-CON-15 fails (xfail BUG-16). Normal-negative-open criterion not tested.
+- **Implementation:** hold-on-fault while closed yes on `sil/soc-soh`; negative contactor supervised only under HV demand, a close request waits up to 1 s for it without precharging, then FAULT (BUG-09 fixed 2026-12-17); DTC overwritten outside CLOSED (BUG-16); debounce only during transitions (BUG-27); bypass mapping wrong (BUG-15).
+- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-CON-05/-06/-07/-08/-18 passed; TC-CON-15 fails (xfail BUG-16). 2026-12-17 (master): TC-CON-09/-09b/-10 passed (negative open without demand, close request with negative open).
 
 ### BMS-REQ-010 – Source of contactor commands
 - **Type:** functional · **Priority:** must · **Status:** draft
@@ -211,7 +211,7 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** After power-on the BMS must keep the contactors open, send its status messages within 500 ms and reach OPERATING within 2 s when all devices are present (both times are proposals, not specified anywhere yet). An open negative contactor without HV demand must not latch a fault. A shutdown request (0x437 byte 1) puts the BMS into SHUTDOWN; when the request is withdrawn while the BMS still has power, this counts as a normal start attempt: SHUTDOWN → INIT → OPERATING (owner, #127, BUG-43). Power path and wake sources: Q-03 (BMS and IVT-S on Kl.15v). Reset behaviour while HV is on remains open; no automatic reconnect after reset is approved here.
 - **Acceptance:** Nominal startup: first status within 500 ms and OPERATING within 2 s (both proposed times). Shutdown request for 1 s, then withdrawn → OPERATING again, normal limits, contactors close on request (TC-CON-22, passed 2026-12-17). Negative open without HV demand must not latch a fault, and later HV demand must remain possible. Reset-with-HV criteria await the reset decision.
-- **Implementation:** nominal startup exists, but unconditional negative-open faults violate the confirmed normal-open rule (#93/#102). Physical power/wake/shutdown behaviour is not established by SIL.
+- **Implementation:** nominal startup exists; an open negative contactor without HV demand is no fault (BUG-09 fixed 2026-12-17, TC-CON-10). Physical power/wake/shutdown behaviour is not established by SIL.
 - **Evidence:** historical SIL TC-SYS-01/TC-CON-17 observations only; no new run or proof of the revised/reset criteria. Not measured on hardware.
 
 ### BMS-REQ-023 – Diagnostic console

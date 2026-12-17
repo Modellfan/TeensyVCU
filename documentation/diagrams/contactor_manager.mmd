@@ -15,9 +15,9 @@ stateDiagram-v2
 
   [*] --> INIT : power-up
   INIT --> OPEN : inputs ok
-  INIT --> FAULT : fault at start-up
+  INIT --> FAULT : contactor or supply fault at start-up
   state "coils switched by the sequence" as SEQ {
-    OPEN --> CLOSING_PRECHARGE : close request, BMS OPERATING
+    OPEN --> CLOSING_PRECHARGE : close request, BMS OPERATING, negative closed
     CLOSING_PRECHARGE --> CLOSING_POSITIVE : precharge aux closed
     CLOSING_PRECHARGE --> OPENING_PRECHARGE : open request or BMS not OPERATING
     CLOSING_POSITIVE --> OPENING_POSITIVE : open request or BMS not OPERATING
@@ -28,7 +28,7 @@ stateDiagram-v2
   CLOSED --> CLOSED : contactor or BMS fault, coils stay on
   CLOSED --> OPENING_POSITIVE : open request, current ≤ 2 A
   CLOSED --> FAULT : open request after fault while closed, current ≤ 2 A
-  SEQ --> FAULT : contactor fault, coils off
+  SEQ --> FAULT : contactor fault or negative still open 1 s after close request, coils off
   FAULT --> [*] : only a BMS restart leaves FAULT
 
   classDef idle fill:#eef2f5,stroke:#5b6670,color:#1d2228

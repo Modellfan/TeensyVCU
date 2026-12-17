@@ -286,7 +286,6 @@ def test_tc_flt_07_shunt_voltage_message_timeout(bench):
     assert g(bench, "dut.shunt.state") == 2 or g(bench, "dut.hvmon.state") == 2
 
 
-@xfail_bug("BUG-09", "HV monitor latches FAULT when the first current frame comes before the first U1 frame")
 def test_tc_flt_08_hvmon_boot_order(make_bench):
     """TC-FLT-08: frame order at shunt power-up must not latch an HV monitor fault."""
     bench = make_bench()
@@ -298,9 +297,9 @@ def test_tc_flt_08_hvmon_boot_order(make_bench):
     assert g(bench, "dut.hvmon.state") == 1
 
 
-def test_tc_flt_09_hvmon_fault_blocks_voltage_match(make_bench):
-    """TC-FLT-09 (consequence of BUG-09): with VOLTAGE_MATCH a latched HV monitor fault makes every
-    close attempt end in VOLT_MON_INVALID."""
+def test_tc_flt_09_voltage_match_after_boot_order(make_bench):
+    """TC-FLT-09 (BMS-REQ-006, BUG-09): after a start-up with the current frame before U1, closing
+    with VOLTAGE_MATCH works (no latched HV monitor fault)."""
     bench = make_bench()
     bench.set("shunt.silent_channel", "U1")
     bench.nodes["dut"].power_cycle()
@@ -311,8 +310,8 @@ def test_tc_flt_09_hvmon_fault_blocks_voltage_match(make_bench):
     bench.nodes["dut"].write_console("E 9 1")
     bench.run_for(0.2)
     bench.set("vcu.close_contactors", True)
-    bench.run_for(4.0)  # > CONTACTOR_PRECHARGE_MATCH_TIMEOUT_MS (3000 ms since PR #82)
-    assert int(g(bench, "dut.contactor.dtc")) & 0x20
+    ok = bench.run_until(lambda: bench.get("dut.contactor.state") == CM_CLOSED, 4.0)
+    assert ok and g(bench, "dut.contactor.dtc") == 0
 
 
 @xfail_bug("BUG-14", "console 'cs' blocks the main loop and the shunt times out -> BMS FAULT")

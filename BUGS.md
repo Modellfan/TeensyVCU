@@ -38,7 +38,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-06 | high | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04 (TC-CON-04 now checks the required waiting) | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed (master), issue closed 2026-12-17** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
-| BUG-09 | high | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09 | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
+| BUG-09 | – **fixed (master, 2026-12-17)** | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09, TC-CON-09/-09b/-10 (pass) | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
 | BUG-10 | high | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
 | BUG-11 | high | A CMU sending only corrupt frames never times out | SIL TC-PROT-07 | [#95](https://github.com/Modellfan/TeensyVCU/issues/95) |
 | BUG-12 | high | Sentinel values are sent on CAN when no module is OPERATING (e.g. 206 °C max temp) | SIL TC-CAN-05 | [#96](https://github.com/Modellfan/TeensyVCU/issues/96) |
@@ -243,7 +243,7 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   → energy/hour −23.5 kWh, time 4445 s computed as time-to-full).
 - **Fix:** decide one convention (open question), then align code, DBC and documentation.
 
-### BUG-09 – HV monitor latches FAULT during start-up
+### BUG-09 – HV monitor latches FAULT during start-up (fixed 2026-12-17)
 - **Where:** `src/bms/hv_monitor.h:48-52`. As soon as the shunt is OPERATING (first *current*
   frame) and `u_input_hvbox < 10 V`, the monitor enters FAULT – latched.
 - **Effect:** (a) if the first I frame arrives before the first U1 frame (both cyclic, 10/20 ms),
@@ -252,7 +252,10 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   later close attempt ends in `DTC_COM_VOLTAGE_MONITOR_INVALID` → contactor FAULT.
   `param::hv_monitor_state` is also not updated in the shunt-fault branch (`:41-45`).
 - **Evidence:** SIL TC-FLT-08 (frame order), TC-FLT-09 (consequence with VOLTAGE_MATCH).
-- **Fix:** require valid U1 frames before judging, debounce, do not latch.
+- **Fix (2026-12-17):** U1 < 10 V only makes the HV monitor invalid (INIT) and recovers; FAULT only
+  on a shunt fault. The contactor manager supervises the negative contactor only under HV demand: an
+  open negative without demand is no fault; on a close request it waits up to 1 s
+  (`CONTACTOR_NEGATIVE_WAIT_MS`) without precharging, then FAULT `DTC_COM_NEGATIVE_CONTACTOR_FAULT`.
 
 ### BUG-10 – CRC not checked for module 4 (and every ID missing in the table)
 - **Where:** `CRC8BMW/crc8bmw_i3.h` (no entries 0x1x4), `crc8_sae_fast.h` `check_crc8_lookup_fast`:

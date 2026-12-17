@@ -149,18 +149,39 @@ def test_tc_con_08_supply_loss(bench):
     assert int(g(bench, "dut.contactor.dtc")) & 0x01
 
 
-def test_tc_con_09_boot_with_negative_open_is_fault(make_bench):
-    """TC-CON-09 (characterisation): negative contactor open at boot -> manager FAULT (latched)."""
-    bench = make_bench()
+def test_tc_con_09_close_request_with_negative_open(bench):
+    """TC-CON-09 (BMS-REQ-009, BUG-09): a close request while the negative contactor is open does not
+    precharge; if the negative stays open for > 1 s the manager goes to FAULT with
+    DTC_COM_NEGATIVE_CONTACTOR_FAULT (latched, BMS-DEC-017)."""
+    boot(bench)
     bench.set("hv.neg_closed", False)
-    bench.nodes["dut"].power_cycle()
-    bench.run_for(1.0)
+    bench.run_for(0.2)
+    assert g(bench, "dut.contactor.state") == CM_OPEN  # no demand: no fault
+    bench.set("vcu.close_contactors", True)
+    states = set()
+    for _ in range(9):
+        bench.run_for(0.1)
+        states.add(g(bench, "dut.contactor.state"))
+    assert states == {CM_OPEN}, f"precharge started against an open negative: {states}"
+    bench.run_for(0.5)
+    assert g(bench, "dut.contactor.state") == CM_FAULT
+    assert int(g(bench, "dut.contactor.dtc")) & 0x02
     bench.set("hv.neg_closed", True)
     bench.run_for(1.0)
-    assert g(bench, "dut.contactor.state") == CM_FAULT
+    assert g(bench, "dut.contactor.state") == CM_FAULT  # latched until restart (BMS-DEC-017)
 
 
-@xfail_bug("BUG-09", "an open negative contactor at start-up is latched as a fault")
+def test_tc_con_09b_negative_closes_within_wait(bench):
+    """TC-CON-09b: the negative contactor closes 0.5 s after the close request -> normal closing."""
+    boot(bench)
+    bench.set("hv.neg_closed", False)
+    bench.set("vcu.close_contactors", True)
+    bench.run_for(0.5)
+    bench.set("hv.neg_closed", True)
+    ok = bench.run_until(lambda: bench.get("dut.contactor.state") == CM_CLOSED, 6.0)
+    assert ok and g(bench, "dut.contactor.dtc") == 0
+
+
 def test_tc_con_10_negative_open_at_startup_is_no_fault(make_bench):
     """TC-CON-10 (BMS-REQ-009, #93): a negative contactor that is still open at start-up (no HV demand)
     is no fault, so the BMS becomes OPERATING once it closes. Faults themselves are never left
@@ -173,6 +194,8 @@ def test_tc_con_10_negative_open_at_startup_is_no_fault(make_bench):
     bench.set("vcu.vehicle_state", 1)
     bench.run_for(3.0)
     assert g(bench, "dut.bms.state") == 1
+    assert g(bench, "dut.hvmon.state") == 1  # U1 < 10 V while open was only "invalid" (BMS-REQ-006)
+    close_hv(bench)
 
 
 def test_tc_con_11_voltage_match_strategy_closes(bench):
