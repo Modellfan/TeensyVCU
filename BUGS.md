@@ -71,7 +71,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-39 | critical | CMU loss silently lowers reported pack voltage; U1 source/comparison prepared for review, vehicle cause still open | code inspection, target build; no new SIL | [#122](https://github.com/Modellfan/TeensyVCU/issues/122) |
 | BUG-40 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
 | BUG-41 | medium | Shunt restart while the BMS runs: As counter jump is taken over (SOC jump, stale SOH anchor); every shunt fault edge writes the EEPROM | SIL TC-SOC-13 – **fixed on `sil/soc-soh`** | – (not filed yet) |
-| BUG-42 | high | Coil supply lost while closed: coils stay commanded, contactors re-close without precharge when the supply returns; 0x41C shows CLOSED meanwhile | SIL TC-CON-19 (xfail) | [#125](https://github.com/Modellfan/TeensyVCU/issues/125) (found there) |
+| BUG-42 | high – **accepted** (owner 2026-12-17) | Coil supply lost while closed: coils stay commanded, contactors re-close without precharge when the supply returns; 0x41C shows CLOSED meanwhile | SIL TC-CON-19 (xfail) | [#125](https://github.com/Modellfan/TeensyVCU/issues/125) (found there) |
 
 Severity: **critical** = can damage the battery or lead to an unsafe vehicle state;
 **high** = wrong function with safety or availability impact; **medium** = wrong or fragile
@@ -316,9 +316,10 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Evidence:** SIL 2026-12-17 (found while checking #125): CLOSED, supply off 1 s → pre=0 pos=0,
   manager DTC 0x09, BMS FAULT, 0x41C state 4 / DTC 0x08; supply back → pre=1 pos=1 within 20 ms.
   TC-CON-19 (xfail).
-- **Fix:** needs an owner decision (Q-37) and `/re-review`: BMS-DEC-013 keeps the coils on for faults
-  while closed; for a lost coil supply the contactors are already open, so switching the coils off
-  would only prevent the uncontrolled re-close.
+- **Status:** accepted, not fixed in the BMS (owner, Q-37/Q-38, 2026-12-17). The SDU sinks the coils
+  in parallel and never releases them, so the re-close happens with or without the BMS driver. The coil
+  plus side is lost alone only by fuse S1, wiring after S1 or a 12-V dip
+  (`documentation/FMEA_contactor_dropout.md`). TC-CON-19 stays xfail to document the risk.
 
 ## Medium
 

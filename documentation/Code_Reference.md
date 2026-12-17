@@ -74,6 +74,11 @@ monitoring.
 **`Contactormanager`** orchestrates the precharge and positive contactors using
 `Contactor` instances and monitors auxiliary inputs.
 
+![Contactor manager state machine](diagrams/contactor_manager.png)
+
+State numbers = 0x41C byte 4. Faults while CLOSED keep the coils on (BMS-DEC-013); drop-out
+while closed is analysed in `FMEA_contactor_dropout.md` (BUG-42).
+
 | Method | Description |
 | --- | --- |
 | `initialise()` | Validates auxiliary inputs (negative contactor and power supply), initializes child contactors, and enters `OPEN` unless faults are detected. |

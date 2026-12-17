@@ -34,7 +34,12 @@ BUG-13 urgency).
 **Q-03 Negative contactor and supplies – partially answered.** Negative-contactor
 control and normal open states are confirmed in BMS-DEC-006 / owner comment #127.
 Still open: how are Teensy/BMS and IVT-S powered/woken, can either remain powered
-alone, what cuts BMS power after shutdown, and what drives pin 6?
+alone, what cuts BMS power after shutdown, and what drives pin 6? Found in the owner documentation
+(2026-12-17): pin 6 senses the separately fused "Fuse 12V Contactor" (LVDU FU_Contactor); an
+coil plus is on fuse S1 15 A from Kl.15v (relay R1 or ignition via diode; BMS on
+the same Kl.15v via S5, fuse box schematic rev 1.0); coil minus runs through the BMS low-side driver and in
+parallel through the SDU low-side driver, both must release to open (owner); the emergency switch only
+puts the SDU into emergency mode and does not open the contactors (owner). See `documentation/FMEA_contactor_dropout.md`.
 
 **Q-04 VCU.** Is the partner a ZombieVerter with a custom BMS module for 0x437/0x41A…0x41E?
 Which firmware/branch? Does it react to the limits in 0x41C? (Today they are 0 A, BUG-01 – does
@@ -174,10 +179,13 @@ a published method limits the time between the two rest points. Drop the anchor 
 a state condition. BMS-DEC-012 applies it only in FAULT, because in OPERATING it would override
 the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 
-**Q-37 Coil supply lost while closed (BUG-42).** The contactors drop out by themselves; BMS-DEC-013
-keeps the coil outputs on, so they re-close without precharge when the supply returns. Switch the
-coils off on a lost supply (exception to BMS-DEC-013, a new close request with precharge is then
-needed), or keep the current behaviour?
+**Q-37 Coil supply lost while closed (BUG-42) – answered.** Keep the current behaviour (owner,
+2026-12-17): the SDU sinks the coils in parallel and never releases them (Q-38), so a BMS-side release
+would not prevent the re-close. The manager leaves FAULT only by a BMS restart. Analysis:
+`documentation/FMEA_contactor_dropout.md`.
+
+**Q-38 SDU contactor drivers after a drop-out – answered.** The SDU never releases its contactor
+drivers (owner, 2026-12-17).
 
 ## Review findings that need no decision (FYI)
 - The uncommitted changes in `current.h`, `coulomb_counting.cpp`, `battery_manager.*` work as

@@ -1,0 +1,41 @@
+%% Contactor manager sequence state, 0x41C byte 4 (BMS-REQ-007...-010, BMS-DEC-013).
+%% Contactormanager::update(), every 20 ms. Current firmware behaviour (includes BUG-42).
+%% Render: see README.md in this folder.
+stateDiagram-v2
+  direction TB
+  state "0 · INIT" as INIT
+  state "1 · OPEN" as OPEN
+  state "2 · CLOSING_PRECHARGE" as CLOSING_PRECHARGE
+  state "3 · CLOSING_POSITIVE" as CLOSING_POSITIVE
+  state "4 · CLOSED" as CLOSED
+  state "5 · OPENING_POSITIVE" as OPENING_POSITIVE
+  state "6 · OPENING_PRECHARGE" as OPENING_PRECHARGE
+  state "7 · FAULT" as FAULT
+
+  [*] --> INIT : power-up
+  INIT --> OPEN : inputs ok
+  INIT --> FAULT : fault at start-up
+  state "coils switched by the sequence" as SEQ {
+    OPEN --> CLOSING_PRECHARGE : close request
+    CLOSING_PRECHARGE --> CLOSING_POSITIVE : precharge aux closed
+    CLOSING_PRECHARGE --> OPENING_PRECHARGE : open request
+    CLOSING_POSITIVE --> OPENING_POSITIVE : open request
+    OPENING_POSITIVE --> OPENING_PRECHARGE : positive aux open
+    OPENING_PRECHARGE --> OPEN : 2 s, precharge aux open
+  }
+  CLOSING_POSITIVE --> CLOSED : 2 s or voltage match, positive aux closed
+  CLOSED --> CLOSED : fault while closed, coils stay on
+  CLOSED --> OPENING_POSITIVE : open request, current ≤ 2 A
+  CLOSED --> FAULT : open request after fault while closed, current ≤ 2 A
+  SEQ --> FAULT : any fault, coils off
+  FAULT --> [*] : only a BMS restart leaves FAULT
+
+  classDef idle fill:#eef2f5,stroke:#5b6670,color:#1d2228
+  classDef active fill:#fde3dc,stroke:#e8492b,stroke-width:2px,color:#1d2228
+  classDef done fill:#dff3e6,stroke:#2e8b57,color:#1d2228
+  classDef warn fill:#fff2cc,stroke:#b8930b,color:#1d2228
+  classDef off fill:#f6dcdc,stroke:#b03a3a,color:#1d2228
+  class INIT,OPEN idle
+  class CLOSING_PRECHARGE,CLOSING_POSITIVE,OPENING_POSITIVE,OPENING_PRECHARGE warn
+  class CLOSED done
+  class FAULT off
