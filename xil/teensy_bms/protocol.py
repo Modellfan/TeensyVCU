@@ -23,12 +23,14 @@ BMS_MSG_LIMITS = 0x41C
 BMS_MSG_SOC = 0x41D
 BMS_MSG_HMI = 0x41E
 BMS_MSG_ENERGY_COUNTERS = 0x420
+BMS_MSG_FIRMWARE_INFO = 0x421
 
 VEHICLE_STATES = {
     "INVALID": -1, "SLEEP": 0, "STANDBY": 1, "HV_CONNECTING": 2, "HV_DISCONNECTING": 3, "READY": 4,
     "CONDITIONING": 5, "DRIVE": 6, "CHARGE": 7, "ERROR": 8, "LIMP_HOME": 9,
 }
 BMS_STATES = {0: "INIT", 1: "OPERATING", 2: "SHUTDOWN", 3: "FAULT"}
+BALANCING_STATUS = {0: "NOT_EVALUATED", 1: "BALANCING", 2: "FINISHED", 3: "BLOCKED", 4: "PENDING", 5: "INHIBITED"}
 CONTACTOR_MANAGER_STATES = {0: "INIT", 1: "OPEN", 2: "CLOSING_PRECHARGE", 3: "CLOSING_POSITIVE", 4: "CLOSED",
                             5: "OPENING_POSITIVE", 6: "OPENING_PRECHARGE", 7: "FAULT"}
 CONTACTOR_STATES = {0: "INIT", 1: "OPEN", 2: "CLOSING", 3: "CLOSED", 4: "OPENING", 5: "FAULT"}
@@ -119,6 +121,15 @@ def decode_bms_frame(can_id: int, d: bytes) -> dict | None:
     else:
         return None
     return out
+
+
+def decode_firmware_info(d: bytes) -> dict | None:
+    """0x421 firmware version and git commit (no counter/CRC, CAN_Message_Packing.md)."""
+    if len(d) != 8:
+        return None
+    # numeric values only: the bench records every rx field as a signal
+    return {"major": d[0], "minor": d[1], "patch": d[2], "git_hash": int.from_bytes(d[3:7], "big"),
+            "git_dirty": d[7] & 0x01, "git_unknown": (d[7] >> 1) & 0x01}
 
 
 # --------------------------------------------------------------------------- BMW i3 CMU

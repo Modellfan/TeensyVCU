@@ -127,6 +127,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04, TC-CAN-05 fail.
 - **Issue #124 extension (implemented, owner reviewed and approved 2026-12-16):** Supplementary contactor telemetry must use the dedicated identifier and unchanged payload defined in `CAN_Message_Packing.md`, outside OpenInverter SDO request/reply identifiers. No copy may be sent on the old SDO-conflicting identifier.
 - **Additional acceptance:** From boot through OPEN, CLOSED, loaded operation and coil-supply fault, telemetry is standard Classical CAN, DLC 8, every 100 ms ± 10 ms; states, DTCs and flags retain their documented encoding. No BMS-originated frame uses the SDO ranges 0x580–0x5FF or 0x600–0x67F. Test: TC-CAN-08. Overall requirement remains draft; vehicle integration is not verified.
+- **Issue #125 extension (implemented 2026-12-17, owner chose the info frame):** The BMS must send its firmware version and the git commit of the build once per second as defined in `CAN_Message_Packing.md` (0x421). 0x41C byte 4 is the contactor manager's sequence state; its meaning is documented there (not the contact positions).
+- **#125 acceptance:** 0x421 every 1000 ms ± 10 %, DLC 8, version equal to `src/version.h`; a build without git information flags the hash as unknown. Test: TC-CAN-09 passed (SIL, 2026-12-17). Git hash on the target checked only by build output, not on the vehicle.
 - **Issue #124 evidence (2026-12-16):** `python -m pytest xil/teensy_bms/tests/test_contactor_telemetry.py -q --tb=short`: 4 passed. Target build `platformio run -e teensy41`: passed. Hardware reception not tested.
 
 ### Limits and protection
@@ -184,10 +186,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-020 – Cell balancing
 - **Type:** functional · **Priority:** should · **Status:** draft
-- **Requirement:** In STANDBY and CHARGE, with the BMS OPERATING, cell delta > 50 mV, lowest cell > 3.6 V and hottest sensor < 50 °C (code), the BMS must request balancing to lowest + 30 mV; it must stop in other vehicle states and report idle / active / finished in 0x41D.
-- **Acceptance:** unbalanced pack in STANDBY → balancing active within 2 s, only cells above the target bleed; DRIVE → balancing off within 2 s; balanced pack → status "finished".
+- **Requirement:** In STANDBY and CHARGE, with the BMS OPERATING, cell delta > 50 mV, lowest cell > 3.6 V and hottest sensor < 50 °C (code), the BMS must request balancing to lowest + 30 mV; it must stop in other vehicle states and whenever the BMS is not OPERATING (FAULT, SHUTDOWN). It must report the balancing status in 0x41D as one of six values (NOT_EVALUATED, BALANCING, FINISHED, BLOCKED, PENDING, INHIBITED, defined in `CAN_Message_Packing.md`, #126).
+- **Acceptance:** unbalanced pack in STANDBY → BALANCING within 2 s, only cells above the target bleed; DRIVE → no cell bleeds and PENDING within 2 s, back in STANDBY → BALANCING again; balanced pack → FINISHED; unbalanced pack with lowest cell ≤ 3.6 V → no balancing, BLOCKED; BMS FAULT while balancing → no cell bleeds and INHIBITED within 2 s; power-up in DRIVE → NOT_EVALUATED until STANDBY.
 - **Implementation:** yes.
-- **Evidence:** SIL TC-BAL-01/-02/-03 passed.
+- **Evidence:** SIL TC-BAL-01…06 passed 2026-12-17 (`master` working tree, six-state status).
 - **Open:** Q-26.
 
 ### BMS-REQ-021 – Energy values for the driver display

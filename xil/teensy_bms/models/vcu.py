@@ -1,6 +1,6 @@
 """VCU emulation on bus "vcu" (role of the ZombieVerter VCU).
 
-Sends BMS_VCU 0x437 and decodes the BMS status frames 0x41A..0x41E and 0x420. Disable
+Sends BMS_VCU 0x437 and decodes the BMS status frames 0x41A..0x41E, 0x420 and 0x421. Disable
 this node when a real VCU is connected to the vcu bus.
 """
 
@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from xilbench.node import Node, Periodic
 
-from ..protocol import (BMS_MSG_ENERGY_COUNTERS, BMS_MSG_HMI, BMS_MSG_LIMITS, BMS_MSG_SOC, BMS_MSG_VOLTAGE, BMS_MSG_CELL_TEMP,
-                        BMS_VCU_MSG_ID, VEHICLE_STATES, decode_bms_frame, encode_vcu_command)
+from ..protocol import (BMS_MSG_ENERGY_COUNTERS, BMS_MSG_FIRMWARE_INFO, BMS_MSG_HMI, BMS_MSG_LIMITS, BMS_MSG_SOC, BMS_MSG_VOLTAGE, BMS_MSG_CELL_TEMP,
+                        BMS_VCU_MSG_ID, VEHICLE_STATES, decode_bms_frame, decode_firmware_info,
+                        encode_vcu_command)
 
 RX_IDS = {BMS_MSG_VOLTAGE: "voltage", BMS_MSG_CELL_TEMP: "temp", BMS_MSG_LIMITS: "limits", BMS_MSG_SOC: "soc",
           BMS_MSG_HMI: "hmi", BMS_MSG_ENERGY_COUNTERS: "energy"}
@@ -60,6 +61,11 @@ class VcuSim(Node):
             self.counter = (self.counter + 1) & 0x0F
 
     def on_frame(self, frame) -> None:
+        if frame.id == BMS_MSG_FIRMWARE_INFO:
+            dec = decode_firmware_info(frame.data)
+            if dec is not None:
+                self.rx["firmware"] = dec
+            return
         name = RX_IDS.get(frame.id)
         if name is None:
             return

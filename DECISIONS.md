@@ -78,6 +78,13 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** power frames alone (simpler, but every lost frame loses its energy); the Wh counter alone split by the sign of its change (up to 1 Wh in the wrong counter at every direction change); store the totals in the EEPROM record (survives restarts, but a power loss between two saves loses energy, the record layout needs a migration, and more flash writes); periodic saves (flash wear); extend 0x41E (no free bytes).
 - **Consequences:** no persistence code and no EEPROM format change. A restart is missed only if both counters after the restart already exceed their last values before the mVCU sees a frame; the energy of the BMS start-up seconds before the first frame is included in the new counters. The receiver contract is part of `CAN_Message_Packing.md`; the mVCU must implement it (tracked in Modellfan/esp32VCU#46, umbrella eBoxster#58). 0x420 is free on the local BMS/mVCU sources (only the unused VW PQ codec in esp32VCU names it); no full vehicle-bus audit.
 
+## BMS-DEC-016 – Firmware version in a 1-Hz info frame (#125)
+- **Status:** accepted (owner, 2026-12-17)
+- **Requirements:** BMS-REQ-012
+- **Decision:** the version number is defined once in `src/version.h` (replaces the two conflicting `VERSION` macros 1.0/2.0) and raised by hand for releases; the PlatformIO pre-script adds the git commit (8 hex digits) and a dirty flag at build time. Sent in 0x421 at 1 Hz without counter/CRC; the serial console prints the same.
+- **Alternatives:** version from a git tag (no tags exist yet; the script can be changed later); only the git hash (no readable release number); console only (receivers cannot show it); extend 0x41E (no free bytes).
+- **Consequences:** every release must raise `src/version.h`; the SIL build has no git information and reports the hash as unknown. Receivers (Zombie-Slave, mVCU) need the new frame in their DBC/decoder to display it.
+
 ## BMS-DEC-006 – Contactor control: BMS switches precharge and positive, negative is external (existing)
 - **Status:** accepted (existing) – reasoning to be confirmed (Q-03)
 - **Requirements:** BMS-REQ-007…-010

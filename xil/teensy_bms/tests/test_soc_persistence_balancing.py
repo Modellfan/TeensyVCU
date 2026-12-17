@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from .conftest import BMS_OPERATING, VS_DRIVE, VS_STANDBY, boot, close_hv, g, xfail_bug
+from .conftest import BMS_FAULT, BMS_OPERATING, VS_DRIVE, VS_STANDBY, boot, close_hv, g, xfail_bug
 
 C_DEFAULT = 94.0 * 3600.0 * 0.8  # PersistentData default C_as
+# 0x41D byte 4 (BMS::BalancingStatus)
+BAL_NOT_EVALUATED, BAL_ACTIVE, BAL_FINISHED, BAL_BLOCKED, BAL_PENDING, BAL_INHIBITED = range(6)
 
 
 def set_soc_via_console(bench, soc: float) -> None:
@@ -124,7 +126,8 @@ def test_tc_bal_01_balancing_starts_in_standby(bench):
 
 
 def test_tc_bal_02_no_balancing_while_driving(bench):
-    """TC-BAL-02: in DRIVE balancing is switched off."""
+    """TC-BAL-02: in DRIVE balancing is switched off and reported PENDING (4); back in STANDBY it
+    continues (1)."""
     unbalance(bench)
     boot(bench, VS_STANDBY)
     bench.run_for(3.0)
@@ -132,6 +135,10 @@ def test_tc_bal_02_no_balancing_while_driving(bench):
     bench.run_for(3.0)
     assert g(bench, "dut.pack.balancing_active") == 0
     assert not any(c.balancing for row in bench.nodes["pack"].cells for c in row)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == BAL_PENDING
+    bench.set("vcu.vehicle_state", VS_STANDBY)
+    bench.run_for(3.0)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == BAL_ACTIVE
 
 
 def test_tc_bal_03_balanced_pack_reports_finished(bench):
@@ -142,6 +149,52 @@ def test_tc_bal_03_balanced_pack_reports_finished(bench):
     bench.run_for(3.0)
     assert g(bench, "dut.pack.balancing_active") == 0
     assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == 2
+
+
+@pytest.mark.parametrize("unbalanced,status", [(True, 3), (False, 2)])
+def test_tc_bal_04_low_cells_report_blocked_unless_balanced(bench, unbalanced, status):
+    """TC-BAL-04 (#126): lowest cell below 3.6 V in STANDBY -> no balancing; status FINISHED (2)
+    only if the pack is balanced, otherwise BLOCKED (3) because balancing is still needed."""
+    bench.set("pack.soc_init", 8.0)
+    if not unbalanced:
+        bench.set("pack.soc_spread", 0.0)
+    bench.nodes["pack"].reset()
+    if unbalanced:
+        unbalance(bench)
+    boot(bench, VS_STANDBY)
+    bench.run_for(3.0)
+    assert g(bench, "dut.pack.cell_min") < 3.6
+    assert g(bench, "dut.pack.balancing_active") == 0
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == status
+
+
+def test_tc_bal_05_bms_fault_stops_balancing(bench):
+    """TC-BAL-05 (#126): balancing runs, then a cell fault puts the BMS into FAULT -> the CMUs are no
+    longer asked to balance, no cell bleeds and 0x41D reports INHIBITED (5)."""
+    unbalance(bench)
+    boot(bench, VS_STANDBY)
+    bench.run_for(3.0)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == 1
+    bench.set("pack.fault_cell_module", 3)
+    bench.set("pack.fault_cell_index", 2)
+    bench.set("pack.fault_cell_v_offset", 2.0)
+    bench.run_for(5.0)
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+    assert g(bench, "dut.pack.balancing_active") == 0
+    assert not any(c.balancing for row in bench.nodes["pack"].cells for c in row)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == BAL_INHIBITED
+
+
+def test_tc_bal_06_not_evaluated_until_standby(bench):
+    """TC-BAL-06 (#126): booted straight into DRIVE the pack is never evaluated: NOT_EVALUATED (0);
+    the first STANDBY evaluates it."""
+    unbalance(bench)
+    boot(bench, VS_DRIVE)
+    bench.run_for(3.0)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == BAL_NOT_EVALUATED
+    bench.set("vcu.vehicle_state", VS_STANDBY)
+    bench.run_for(3.0)
+    assert bench.nodes["vcu"].rx["soc"]["balancing_status"] == BAL_ACTIVE
 
 
 def test_tc_hmi_01_remaining_energy(bench):

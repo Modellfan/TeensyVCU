@@ -236,3 +236,19 @@ def test_tc_con_17_bms_reset_with_hv_on(bench):
     bench.run_for(1.0)
     assert g(bench, "dut.bms.state") == 1
     assert bench.run_until(lambda: bench.get("dut.contactor.state") == CM_CLOSED, 6.0)
+
+
+@xfail_bug("BUG-42", "after a coil supply loss while closed the coils stay on and the contactors re-close without precharge when the supply returns")
+def test_tc_con_19_no_reclose_without_precharge_after_supply_loss(bench):
+    """TC-CON-19: closed, coil supply lost (both contactors drop out), supply returns: the positive
+    contactor must not close again without a new precharge sequence."""
+    boot(bench)
+    close_hv(bench)
+    bench.run_for(0.5)
+    bench.set("hv.coil_supply", False)
+    bench.run_for(1.0)
+    assert bench.nodes["hv"].signals()["pos_closed"] == 0
+    bench.set("hv.coil_supply", True)
+    bench.run_for(1.0)
+    assert bench.nodes["hv"].signals()["pos_closed"] == 0
+

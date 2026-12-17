@@ -1,0 +1,38 @@
+%% Balancing status in 0x41D byte 4 (BMS-REQ-020, #126). BMS::update_balancing(), every 1 s.
+%% Render: see README.md in this folder.
+stateDiagram-v2
+  direction LR
+  state "0 · NOT_EVALUATED" as NOT_EVALUATED
+  state "1 · BALANCING" as BALANCING
+  state "2 · FINISHED" as FINISHED
+  state "3 · BLOCKED" as BLOCKED
+  state "4 · PENDING" as PENDING
+  state "5 · INHIBITED" as INHIBITED
+
+  [*] --> OPERATING : power-up
+  state OPERATING {
+    state eval <<choice>>
+    [*] --> NOT_EVALUATED
+    NOT_EVALUATED --> eval : STANDBY/CHARGE, every 1 s
+    FINISHED --> eval
+    BLOCKED --> eval
+    PENDING --> eval : back in STANDBY/CHARGE
+    BALANCING --> eval : modules done
+    eval --> BALANCING : needed, cells ok
+    eval --> FINISHED : balanced
+    eval --> BLOCKED : needed, cells too low or hot
+    BALANCING --> PENDING : vehicle left STANDBY/CHARGE
+  }
+  OPERATING --> INHIBITED : BMS FAULT or SHUTDOWN
+
+  classDef idle fill:#eef1f3,stroke:#5b6469,color:#111416
+  classDef active fill:#ffe3d9,stroke:#ff4a1c,color:#111416,stroke-width:2px
+  classDef done fill:#dff5e7,stroke:#2f8f57,color:#111416
+  classDef warn fill:#fff4cc,stroke:#b38600,color:#111416
+  classDef off fill:#f3e1e1,stroke:#9b2c2c,color:#111416
+  class NOT_EVALUATED idle
+  class BALANCING active
+  class FINISHED done
+  class BLOCKED warn
+  class PENDING warn
+  class INHIBITED off

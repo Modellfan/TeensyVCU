@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..protocol import (BMS_DTC_BITS, CONTACTOR_DTC_BITS, CONTACTOR_MANAGER_DTC_BITS, CONTACTOR_MANAGER_STATES,
+from ..protocol import (BALANCING_STATUS, BMS_DTC_BITS, CONTACTOR_DTC_BITS, CONTACTOR_MANAGER_DTC_BITS, CONTACTOR_MANAGER_STATES,
                         CONTACTOR_STATES, MODULE_DTC_BITS, MODULE_STATES, PACK_DTC_BITS, SHUNT_DTC_BITS,
                         VEHICLE_STATES)
 
@@ -63,6 +63,7 @@ def build_layout(n_model_modules: int = 7, fw_modules: int = 8) -> dict:
         {"label": "DTC", "sig": "vcu.rx.limits.dtc", "bits": _e(BMS_DTC_BITS)},
         {"label": "SOC / SOH", "sig": "vcu.rx.soc.soc", "digits": 2, "unit": "%"},
         {"label": "", "sig": "vcu.rx.soc.soh", "digits": 2, "unit": "%"},
+        {"label": "Balancing status", "sig": "vcu.rx.soc.balancing_status", "enum": _e(BALANCING_STATUS)},
         {"label": "Energy out / in (0x420)", "sig": "vcu.rx.energy.energy_discharged_kwh", "digits": 2, "unit": "kWh"},
         {"label": "", "sig": "vcu.rx.energy.energy_charged_kwh", "digits": 2, "unit": "kWh"},
         {"label": "CRC / counter errors", "sig": "vcu.crc_errors", "digits": 0},

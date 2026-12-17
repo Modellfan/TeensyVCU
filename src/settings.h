@@ -1,7 +1,6 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
-#define VERSION 2.0
 // #define DEBUG
 #define CMU_IMPLAUSIBLE_DEBUG
 
@@ -85,6 +84,8 @@
 #define BMS_MSG_CONTACTOR_TELEMETRY 0x41F
 // Energy counters since BMS start, 1 Hz (BMS-REQ-026, BMS-DEC-015)
 #define BMS_MSG_ENERGY_COUNTERS 0x420
+// Firmware version and git commit, 1 Hz, no counter/CRC (#125, BMS-DEC-016)
+#define BMS_MSG_FIRMWARE_INFO 0x421
 #define BMS_VCU_TIMEOUT 300
 
 #define BMS_ENERGY_AVG_WINDOW_SEC 60.0f

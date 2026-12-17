@@ -9,6 +9,7 @@
 #include "utils/current_limit_lookup.h"
 #include "utils/soc_lookup.h"
 #include "utils/resistance_lookup.h"
+#include "version.h"
 
 #include <algorithm>
 #include "serial_console.h"
@@ -51,7 +52,7 @@ BMS::BMS(BatteryPack &_batteryPack, Shunt_IVTS &_shunt, Contactormanager &_conta
     vcu_counter = 0;
     last_vcu_msg = 0;
     vcu_timeout = false;
-    balancing_finished = false;
+    balancing_status = BALANCING_NOT_EVALUATED;
     ocv_current_settle_start_ms = 0U;
     avg_energy_per_hour = 0.0f;
     remaining_wh = 0.0f;
@@ -142,6 +143,9 @@ void BMS::Task1000Ms()
 
     //Energy counters for the trip computer (BMS-REQ-026)
     send_energy_counter_message();
+
+    //Firmware version for the receivers (#125)
+    send_firmware_info_message();
 }
 
 void BMS::Monitor100Ms()
@@ -579,9 +583,15 @@ void BMS::rate_limit_current()
 
 void BMS::update_balancing()
 {
-    // Only run the balancing logic when the BMS is operating
+    // Balancing needs valid cell data. Before the first OPERATING nothing is evaluated; after it
+    // (FAULT, SHUTDOWN) balancing is switched off and reported as inhibited (#126).
     if (state != OPERATING)
+    {
+        batteryPack.set_balancing_active(false);
+        if (state != INIT)
+            balancing_status = BALANCING_INHIBITED;
         return;
+    }
 
     // Check if any module is currently balancing. Cell voltages are unreliable
     // during balancing, so we only evaluate the target voltage when no module is
@@ -592,47 +602,43 @@ void BMS::update_balancing()
     bool vehicle_ok = (vehicle_state == STATE_CHARGE) ||
                       (vehicle_state == STATE_STANDBY);
 
-    if (!any_balancing)
+    if (!vehicle_ok)
     {
-        float lowestV = batteryPack.get_lowest_cell_voltage();
-        float cellDelta = batteryPack.get_delta_cell_voltage();
-        bool temp_ok = batteryPack.get_highest_temperature() < BALANCE_MAX_TEMP;
+        // Vehicle state does not allow balancing: outputs off. An interrupted balancing is
+        // pending until the next STANDBY/CHARGE; other results are kept (last evaluation).
+        batteryPack.set_balancing_active(false);
+        if (balancing_status == BALANCING_ACTIVE)
+            balancing_status = BALANCING_PENDING;
+        return;
+    }
 
-        if (vehicle_ok && temp_ok && lowestV > BALANCE_MIN_VOLTAGE)
-        {
-            if (cellDelta > BALANCE_DELTA_V)
-            {
-                batteryPack.set_balancing_voltage(lowestV + BALANCE_OFFSET_V);
-                batteryPack.set_balancing_active(true);
-                balancing_finished = false;
-            }
-            else
-            {
-                batteryPack.set_balancing_active(false);
-                balancing_finished = true;
-            }
-        }
-        else if (vehicle_ok && (!temp_ok || lowestV <= BALANCE_MIN_VOLTAGE))
-        {
-            batteryPack.set_balancing_active(false);
-            balancing_finished = true;
-        }
-        else
-        {
-            // Vehicle state does not allow balancing - just ensure outputs are off
-            batteryPack.set_balancing_active(false);
-            // keep balancing_finished unchanged so the VCU knows balancing still
-            // needs to occur
-        }
+    if (any_balancing)
+    {
+        // Modules are bleeding, measurements may be inaccurate: keep the current request.
+        return;
+    }
+
+    const float lowestV = batteryPack.get_lowest_cell_voltage();
+    const float cellDelta = batteryPack.get_delta_cell_voltage();
+    const bool temp_ok = batteryPack.get_highest_temperature() < BALANCE_MAX_TEMP;
+
+    if (cellDelta <= BALANCE_DELTA_V)
+    {
+        // Balanced, whatever the voltage and temperature.
+        batteryPack.set_balancing_active(false);
+        balancing_status = BALANCING_FINISHED;
+    }
+    else if (temp_ok && lowestV > BALANCE_MIN_VOLTAGE)
+    {
+        batteryPack.set_balancing_voltage(lowestV + BALANCE_OFFSET_V);
+        batteryPack.set_balancing_active(true);
+        balancing_status = BALANCING_ACTIVE;
     }
     else
     {
-        // Modules are balancing, measurements may be inaccurate. Only disable
-        // balancing if the vehicle state no longer allows it.
-        if (!vehicle_ok)
-        {
-            batteryPack.set_balancing_active(false);
-        }
+        // Needed but blocked (cells too low or too hot).
+        batteryPack.set_balancing_active(false);
+        balancing_status = BALANCING_BLOCKED;
     }
 }
 
@@ -755,12 +761,7 @@ void BMS::send_battery_status_message()
     msg.data[1] = soc16 >> 8;
     msg.data[2] = soh16 & 0xFF;
     msg.data[3] = soh16 >> 8;
-    if (balancing_finished)
-        msg.data[4] = 2; // balanced/finished
-    else if (batteryPack.get_balancing_active())
-        msg.data[4] = 1; // actively balancing
-    else
-        msg.data[4] = 0; // idle
+    msg.data[4] = static_cast<uint8_t>(balancing_status);
     msg.data[5] = state;
     msg.data[6] = msg4_counter & 0x0F;
     msg.data[7] = 0;
@@ -838,6 +839,24 @@ void BMS::send_energy_counter_message()
     msg.data[7] = can_crc8(msg.data);
     send_message(&msg);
     msg_energy_counter = (msg_energy_counter + 1) & 0x0F;
+}
+
+// 0x421: firmware version and git commit (#125, BMS-DEC-016). Static information: no counter/CRC.
+void BMS::send_firmware_info_message()
+{
+    const uint32_t hash = static_cast<uint32_t>(FW_GIT_HASH);
+    CANMessage msg;
+    msg.id = BMS_MSG_FIRMWARE_INFO;
+    msg.len = 8;
+    msg.data[0] = FW_VERSION_MAJOR;
+    msg.data[1] = FW_VERSION_MINOR;
+    msg.data[2] = FW_VERSION_PATCH;
+    msg.data[3] = static_cast<uint8_t>(hash >> 24); // big endian: reads like the hex hash
+    msg.data[4] = static_cast<uint8_t>(hash >> 16);
+    msg.data[5] = static_cast<uint8_t>(hash >> 8);
+    msg.data[6] = static_cast<uint8_t>(hash);
+    msg.data[7] = (FW_GIT_DIRTY ? 0x01U : 0x00U) | (FW_GIT_HASH_KNOWN ? 0x00U : 0x02U);
+    send_message(&msg);
 }
 
 void BMS::send_message(CANMessage *frame)

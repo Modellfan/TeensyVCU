@@ -44,7 +44,7 @@ extern "C" void xil_project_register_probes(void)
     reg("bms.high_temp_derate", [] { return battery_manager.get_high_temp_derate(); });
     reg("bms.limit_cell_data_valid", [] { return b(battery_manager.is_limit_cell_data_valid()); });
     reg("shunt.as_rebase_count", [] { return (double)param::as_rebase_count; });
-    reg("bms.balancing_finished", [] { return b(battery_manager.is_balancing_finished()); });
+    reg("bms.balancing_status", [] { return (double)battery_manager.get_balancing_status(); });
     reg("bms.energy_discharged_wh", [] { return battery_manager.get_energy_discharged_Wh(); });
     reg("bms.energy_charged_wh", [] { return battery_manager.get_energy_charged_Wh(); });
     reg("shunt.wh_rebase_count", [] { return (double)shunt.energy_wh_rebase_count(); });

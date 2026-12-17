@@ -187,3 +187,27 @@ def test_tc_sys_03_bms_stays_init_without_shunt(make_bench):
     bench.run_for(3.0)
     assert g(bench, "dut.bms.state") == BMS_INIT
     assert g(bench, "dut.shunt.state") == 0
+
+
+def _source_version() -> tuple[int, int, int]:
+    import re
+    from teensy_bms.protocol import REPO
+    txt = (REPO / "src" / "version.h").read_text(encoding="utf-8")
+    return tuple(int(re.search(rf"#define FW_VERSION_{k} (\d+)", txt).group(1)) for k in ("MAJOR", "MINOR", "PATCH"))
+
+
+def test_tc_can_09_firmware_info_frame(bench):
+    """TC-CAN-09 (#125): 0x421 every 1000 ms, standard ID, DLC 8: version from src/version.h; the SIL
+    build has no git information, so the hash is 0 and flagged unknown (bit 1), not dirty."""
+    boot(bench)
+    start = bench.t
+    bench.run_for(5.0)
+    fr = [f for f in frames(bench, "vcu", 0x421, start) if f.src == "dut"]
+    assert 4 <= len(fr) <= 6
+    assert all(not f.ext and f.dlc == 8 for f in fr)
+    assert all(0.9 <= b.t - a.t <= 1.1 for a, b in zip(fr, fr[1:]))
+    major, minor, patch = _source_version()
+    assert all(f.data == bytes([major, minor, patch, 0, 0, 0, 0, 0x02]) for f in fr)
+    rx = bench.nodes["vcu"].rx["firmware"]
+    assert (rx["major"], rx["minor"], rx["patch"], rx["git_unknown"]) == (major, minor, patch, 1)
+

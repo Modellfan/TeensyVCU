@@ -4,15 +4,13 @@
 #include <string.h>
 
 #include "bms/hv_monitor.h"
+#include "version.h"
 
 #define SERIAL_CONSOLE_STRINGIFY_INNER(x) #x
 #define SERIAL_CONSOLE_STRINGIFY(x) SERIAL_CONSOLE_STRINGIFY_INNER(x)
 
-#ifdef VERSION
-static const char FIRMWARE_VERSION[] = SERIAL_CONSOLE_STRINGIFY(VERSION);
-#else
-static const char FIRMWARE_VERSION[] = "unknown";
-#endif
+static const char FIRMWARE_VERSION[] = SERIAL_CONSOLE_STRINGIFY(FW_VERSION_MAJOR) "." SERIAL_CONSOLE_STRINGIFY(
+    FW_VERSION_MINOR) "." SERIAL_CONSOLE_STRINGIFY(FW_VERSION_PATCH);
 static const char FIRMWARE_BUILD_DATE[] = __DATE__;
 static const char FIRMWARE_BUILD_TIME[] = __TIME__;
 
@@ -102,12 +100,20 @@ static void print_boot_diagnostics(bool include_crash_report) {
 #endif
 }
 
+static void print_firmware_version() {
+    if (FW_GIT_HASH_KNOWN) {
+        console.printf("Firmware version: %s, git %08lx%s (built %s %s)\n", FIRMWARE_VERSION,
+                       static_cast<unsigned long>(FW_GIT_HASH), FW_GIT_DIRTY ? "-dirty" : "",
+                       FIRMWARE_BUILD_DATE, FIRMWARE_BUILD_TIME);
+    } else {
+        console.printf("Firmware version: %s, git unknown (built %s %s)\n", FIRMWARE_VERSION,
+                       FIRMWARE_BUILD_DATE, FIRMWARE_BUILD_TIME);
+    }
+}
+
 void enable_serial_console() {
     capture_boot_reset_flags();
-    console.printf("Firmware version: %s (built %s %s)\n",
-                   FIRMWARE_VERSION,
-                   FIRMWARE_BUILD_DATE,
-                   FIRMWARE_BUILD_TIME);
+    print_firmware_version();
     print_boot_diagnostics(false);
     console.println("Type 'h' for help.");
 }
@@ -312,10 +318,7 @@ static void discard_serial_line() {
 }
 
 void print_console_help() {
-    console.printf("Firmware version: %s (built %s %s)\n",
-                   FIRMWARE_VERSION,
-                   FIRMWARE_BUILD_DATE,
-                   FIRMWARE_BUILD_TIME);
+    print_firmware_version();
     console.println("Available commands:");
     console.println("  c - close contactors");
     console.println("  cs - configure shunt");
@@ -607,9 +610,12 @@ void print_bms_status() {
     console.printf("  Derated RMS Charge: %.1fA\n",
                    battery_manager.get_current_limit_rms_derated_charge());
 
+    static const char *const kBalancingStatus[] = {"NOT_EVALUATED", "BALANCING", "FINISHED",
+                                                   "BLOCKED", "PENDING", "INHIBITED"};
+    const uint8_t balancing = static_cast<uint8_t>(battery_manager.get_balancing_status());
     console.println("Balancing:");
-    console.printf("  Finished: %d\n",
-                   battery_manager.is_balancing_finished());
+    console.printf("  Status: %u %s\n", balancing,
+                   balancing < 6 ? kBalancingStatus[balancing] : "?");
 }
 
 

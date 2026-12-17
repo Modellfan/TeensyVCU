@@ -83,6 +83,11 @@ and sets `BMS_DataValid` false; new diagnostics are therefore not neutral to its
 data-validity/error reporting. Receivers must inspect bit 6 before using voltage.
 
 Notes:
+- Byte 4 is the contactor manager's **sequence state**, not the contact positions (#125):
+  `CLOSING_POSITIVE` includes the precharge wait (precharge contactor already closed),
+  `OPENING_PRECHARGE` includes the wait before the precharge contactor opens. After a fault while
+  CLOSED the state stays `CLOSED` until the VCU requests opening (BMS-DEC-013); the fault is in byte 5
+  bit 3 and the real feedback in `0x41F` byte 7. Displays of contact positions should use `0x41F`.
 - Byte 4 value `7` means the contactor manager state machine is in `FAULT`.
 - Byte 5 bit `0x08` (`DTC_BMS_CONTACTOR_FAULT`) is a BMS-level fault flag and is not a per-contactor diagnostic bit.
 
@@ -92,10 +97,33 @@ Notes:
 |-----|--------|------|---------------|-------|-------|
 | 0-1 | SOC | `uint16` | % x 100 | 0-10000 | 0-100.00 % |
 | 2-3 | SOH | `uint16` | % x 100 | 0-10000 | 0-100.00 % |
-| 4 | Balancing Status | `uint8` | enum | 0-2 | 0=idle, 1=balancing, 2=finished |
+| 4 | Balancing Status | `uint8` | enum | 0-5 | 0=NOT_EVALUATED, 1=BALANCING, 2=FINISHED, 3=BLOCKED, 4=PENDING, 5=INHIBITED (see below) |
 | 5 | BMS Status | `uint8` | enum | 0-2 | 0=INIT, 1=OPERATING, 2=FAULT |
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
+
+Balancing Status (evaluated every 1 s in `BMS::update_balancing()`, #126):
+
+![Balancing status state diagram](diagrams/balancing_status.png)
+
+| Value | Name | Meaning |
+|---|---|---|
+| 0 | NOT_EVALUATED | Since BMS start the pack was not yet evaluated in STANDBY/CHARGE. |
+| 1 | BALANCING | Target set, cells above the target bleed. Only this value keeps the car awake (Zombie-Slave). |
+| 2 | FINISHED | Last evaluation found the pack balanced. |
+| 3 | BLOCKED | Balancing needed, but lowest cell too low or pack too hot. |
+| 4 | PENDING | Balancing was interrupted because the vehicle left STANDBY/CHARGE; resumes there. |
+| 5 | INHIBITED | BMS FAULT or SHUTDOWN; no cell bleeds. |
+
+- **needed**: cell delta > 50 mV. **balanced**: cell delta <= 50 mV.
+- **cells ok**: lowest cell > 3.6 V and hottest sensor < 50 degC; otherwise BLOCKED.
+- **modules done**: no CMU reports a bleeding cell any more. While a module bleeds, the voltages are
+  not evaluated and the status stays 1; if the pack is still unbalanced, a new target is set (stays 1).
+- Outside STANDBY/CHARGE no cell bleeds and the values 0, 2, 3 and 5 are kept (last result); only 1 changes to 4.
+- During BMS INIT the value is kept (0 after power-up). From 5 the status returns to the evaluation once the
+  BMS is OPERATING again and the vehicle is in STANDBY/CHARGE.
+- Diagram source: `diagrams/balancing_status.mmd` (render instructions in `diagrams/README.md`).
+
 
 ## MSG5: `BMS_HMI` (0x41E, 1 Hz)
 
@@ -175,6 +203,21 @@ BMS-REQ-026, BMS-DEC-015). Standard 11-bit identifier, DLC 8, period 1000 ms.
 - **Not stored:** after a BMS restart both counters start at 0 again. The receiver keeps the trip
   state: it adds the change of each counter since the last frame; if either counter is
   lower than the last received value, the BMS has restarted and the new value is the change.
+
+## MSG7: `BMS_FIRMWARE_INFO` (0x421, 1 Hz)
+
+Firmware version and git commit of the running BMS firmware (#125, BMS-DEC-016). Standard 11-bit
+identifier, DLC 8, period 1000 ms. Static information: no counter and no CRC.
+
+| Byte | Signal | Type | Encoding |
+|-----|--------|------|----------|
+| 0 | Version major | `uint8` | `src/version.h` |
+| 1 | Version minor | `uint8` | `src/version.h` |
+| 2 | Version patch | `uint8` | `src/version.h` |
+| 3-6 | Git commit | `uint32` big endian | first 8 hex digits of the commit hash (bytes read in order give the hex string) |
+| 7 bit0 | Git dirty | bool | 1 = built with uncommitted changes to tracked files |
+| 7 bit1 | Git unknown | bool | 1 = built without git information (bytes 3-6 are 0), e.g. SIL |
+| 7 bit7:2 | reserved |  | transmit `0` |
 
 ## VCU to BMS (`BMS_VCU`, 0x437)
 

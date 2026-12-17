@@ -38,6 +38,17 @@ public:
         DTC_BMS_PACK_VOLTAGE_INVALID = 1 << 6,
     } DTC_BMS;
 
+    // Balancing status in 0x41D byte 4 (BMS-REQ-020, #126, documentation/diagrams/balancing_status.png)
+    enum BalancingStatus : uint8_t
+    {
+        BALANCING_NOT_EVALUATED = 0, // no evaluation since start-up
+        BALANCING_ACTIVE = 1,        // balancing requested from the CMUs
+        BALANCING_FINISHED = 2,      // pack found balanced
+        BALANCING_BLOCKED = 3,       // needed, but lowest cell too low or a sensor too hot
+        BALANCING_PENDING = 4,       // was balancing, vehicle left STANDBY/CHARGE: continues there
+        BALANCING_INHIBITED = 5      // BMS not OPERATING (FAULT, SHUTDOWN): balancing off
+    };
+
     enum VehicleState
     {
         STATE_INVALID = -1,
@@ -96,7 +107,7 @@ public:
     float get_high_temp_derate() const { return high_temp_derate; }
     bool is_limit_cell_data_valid() const { return limit_cell_data_valid; }
 
-    bool is_balancing_finished() const { return balancing_finished; }
+    BalancingStatus get_balancing_status() const { return balancing_status; }
 
     // Energy counters at the shunt since BMS start, not stored (BMS-REQ-026, BMS-DEC-015).
     double get_energy_discharged_Wh() const { return shunt.energy_discharged_Wh(); }
@@ -174,8 +185,8 @@ private:
     uint32_t current_limit_last_ms;           // rate limiter time base
     STATE_BMS current_limit_last_state;       // a state change skips the ramp
 
-    // Balancing finished flag
-    bool balancing_finished;
+    // Balancing status reported in 0x41D
+    BalancingStatus balancing_status;
 
     // HMI Energy Metrics
     float avg_energy_per_hour;        // kWh per hour
@@ -189,6 +200,7 @@ private:
     void send_battery_status_message();
     void send_contactor_telemetry_message();
     void send_energy_counter_message();
+    void send_firmware_info_message();
 
     // --- Core Functions ---
     void update_soc_coulomb_counting();

@@ -174,6 +174,11 @@ a published method limits the time between the two rest points. Drop the anchor 
 a state condition. BMS-DEC-012 applies it only in FAULT, because in OPERATING it would override
 the voltage derating at empty cells (2.7 V → still 50 A). Confirm.
 
+**Q-37 Coil supply lost while closed (BUG-42).** The contactors drop out by themselves; BMS-DEC-013
+keeps the coil outputs on, so they re-close without precharge when the supply returns. Switch the
+coils off on a lost supply (exception to BMS-DEC-013, a new close request with precharge is then
+needed), or keep the current behaviour?
+
 ## Review findings that need no decision (FYI)
 - The uncommitted changes in `current.h`, `coulomb_counting.cpp`, `battery_manager.*` work as
   intended in SIL (debounced shunt status: TC-FLT-06; the snapshot on shunt fault was removed again on `sil/soc-soh`, BUG-41).
