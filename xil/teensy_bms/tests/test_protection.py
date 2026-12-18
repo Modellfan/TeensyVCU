@@ -185,7 +185,6 @@ def test_tc_prot_06_cmu_timeout(bench):
     assert g(bench, "dut.pack.state") == 2
 
 
-@xfail_bug("BUG-11", "a CMU that only sends CRC-corrupted frames never times out (lastUpdate set before CRC check)")
 def test_tc_prot_07_crc_errors_lead_to_timeout(bench):
     """TC-PROT-07: if every frame of a CMU fails the CRC, its data becomes stale and the module must fault."""
     boot(bench)
@@ -196,7 +195,6 @@ def test_tc_prot_07_crc_errors_lead_to_timeout(bench):
     assert g(bench, "dut.module1.state") == 2
 
 
-@xfail_bug("BUG-10", "module id 4 (and any ID not in the CRC table) is accepted without CRC check")
 def test_tc_prot_08_crc_checked_for_every_module(make_bench):
     """TC-PROT-08: a CMU with id 4 sending wrong CRCs is detected."""
     bench = make_bench(pack={"module_ids": [0, 1, 2, 3, 4, 5, 6]})
@@ -205,6 +203,7 @@ def test_tc_prot_08_crc_checked_for_every_module(make_bench):
     bench.set("vcu.vehicle_state", 1)
     bench.run_for(2.0)
     assert g(bench, "dut.module4.crc_failures") > 0
+    assert g(bench, "dut.module4.state") != 1  # never OPERATING with corrupt frames only (INIT)
 
 
 # ---------------------------------------------------------------- fault reactions

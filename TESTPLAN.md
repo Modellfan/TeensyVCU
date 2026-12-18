@@ -22,8 +22,8 @@ The xfail convention: a test that describes required behaviour the firmware does
 
 | REQ | Test cases | Level | Result 2026-11-09 |
 |---|---|---|---|
-| BMS-REQ-001 | TC-CMU-01 poll sequence/CRC, TC-CMU-02 values = model, TC-CMU-03 absent ID, TC-CMU-04 no RX loss (7 modules), TC-CMU-05 8 modules | S | 4 passed; TC-CMU-05 xfail (BUG-13) |
-| BMS-REQ-002 | TC-PROT-06 timeout, TC-PROT-07 CRC-only frames, TC-PROT-08 ID 4 CRC | S | 1 passed; 2 xfail (BUG-11, BUG-10) |
+| BMS-REQ-001 | TC-CMU-01 poll sequence/CRC, TC-CMU-02 values = model, TC-CMU-03 absent ID, TC-CMU-04 no RX loss (7 modules), TC-CMU-05 8 modules | S | 2026-12-18: 5 passed |
+| BMS-REQ-002 | TC-PROT-06 timeout, TC-PROT-07 CRC-only frames, TC-PROT-08 ID 4 CRC | S | 2026-12-18: 3 passed |
 | BMS-REQ-003 | TC-PROT-04 implausible cell, TC-PROT-05 CMU over-temperature | S | passed |
 | BMS-REQ-004 | TC-SYS-01, TC-SYS-02 (8 modules), TC-PROT-06 | S | passed |
 | BMS-REQ-005 | TC-FLT-05 overcurrent, TC-FLT-06 status debounce, TC-FLT-07 U2 timeout, TC-SYS-03 no shunt | S | 3 passed; TC-FLT-07 xfail (BUG-33) |
@@ -33,7 +33,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-009 | TC-CON-05 welded, TC-CON-06 fails to close, TC-CON-07 negative lost while closed (coils stay on until open request), TC-CON-08 supply, TC-CON-09 close request with negative open → no precharge, FAULT after 1 s, TC-CON-09b negative closes within the wait, TC-CON-10 negative open at start-up is no fault (passed 2026-12-17), TC-CON-15 DTC accumulation, TC-CON-16 precharge relay, TC-CON-18 aux contact glitch while closed, TC-CON-19 no re-close without precharge after supply loss | S | 2026-12-16 (`sil/soc-soh`): 6 passed; TC-CON-15 xfail (BUG-16); TC-CON-19 xfail (BUG-42, 2026-12-17) |
 | BMS-REQ-010 | TC-CON-01 command latency, TC-CON-20 no close in INIT, TC-CON-21 no close in FAULT, TC-CON-23 FAULT during precharge aborts the close (#127) | S | passed; TC-CON-20/-21/-23 2026-12-17 |
 | BMS-REQ-011 | TC-VCU-01 CRC, TC-VCU-02 timeout flag, TC-VCU-03 range, TC-FLT-01 contactors stay closed on VCU loss | S | 2026-12-16 (`sil/soc-soh`): 3 passed; TC-VCU-03 xfail (BUG-20) |
-| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks, TC-CAN-08 contactor telemetry outside SDO (added 2026-12-16; result below) | U/S | 4 passed; 3 xfail (BUG-21, -08, -12) |
+| BMS-REQ-012 | TC-CAN-01 cycle/CRC/counter, TC-CAN-02 1 Hz, TC-CAN-03 voltage, TC-CAN-04 sign, TC-CAN-05 no sentinels, TC-CAN-06 / TC-CAN-07 oracle checks, TC-CAN-08 contactor telemetry outside SDO (added 2026-12-16; result below) | U/S | 5 passed; 2 xfail (BUG-21, -08); TC-CAN-05 passed 2026-12-18 |
 | BMS-REQ-013 | TC-LIM-01 limits sent, TC-LIM-02 table (5 points), TC-LIM-03 cold derating, TC-LIM-04 voltage derating, TC-LIM-05 sent limit = chain, TC-LIM-06 ramp up ≤ 20 A/s / down at once, TC-LIM-07 high-temperature derating, TC-LIM-08 invalid cell data + limp home, TC-LIM-09 shutdown 0 A, TC-FLT-03 limp home; U: TC-LUT-01 axes ascending, TC-LUT-02 every point/midpoint of the four current-limit tables | U/S | 2026-12-16 (`sil/soc-soh`): all passed |
 | BMS-REQ-014 | TC-PROT-01 over-voltage fault, TC-PROT-01b over-voltage warning + debounce + clear, TC-PROT-02 under-voltage warning, no fault, TC-PROT-02b 1.8 V still no fault | S | pass |
 | BMS-REQ-015 | TC-PROT-03 over-temperature warning, TC-PROT-03b fault latched, TC-PROT-03c 0.5 s spike ignored | S | pass |

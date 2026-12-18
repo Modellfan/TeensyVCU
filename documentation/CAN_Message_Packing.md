@@ -17,6 +17,9 @@ Sign convention used by the BMS on CAN:
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
 
+Without any OPERATING module bytes 4 and 5 are 0 (BUG-12); the BMS is then in FAULT with
+`DTC_BMS_PACK_FAULT`. All values saturate at their range, they never wrap.
+
 Pack Voltage is the IVT-S **U1** input measurement (`param::u_input_hvbox`),
 independent of how many CMUs are OPERATING (#122, BMS-DEC-008). The last accepted
 U1 is retained on invalid/stale input (initially 0); `PACK_VOLTAGE_INVALID` in
@@ -37,6 +40,9 @@ The 100-ms CAN transmission period stays unchanged.
 | 4-5 | Pack Power | `uint16` | (kW x 100) + 30000 | 0-50000 | -300 kW to +200 kW (positive = discharge, negative = charge) |
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
+
+Without any OPERATING module bytes 0, 1 and 3 are 0 (raw 0 = -40 degC, owner 2026-12-18, BUG-12);
+validity is given by `DTC_BMS_PACK_FAULT` / BMS FAULT, not by the value.
 
 ## MSG3: `BMS_LIMITS_FAULT` (0x41C, 10 Hz)
 

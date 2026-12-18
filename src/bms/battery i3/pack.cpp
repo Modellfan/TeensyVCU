@@ -175,7 +175,8 @@ void BatteryPack::read_message()
 {
     CANMessage msg;
 
-    if (ACAN_T4::BATTERY_CAN.receive(msg))
+    // Drain the RX buffer (bounded): one frame per 2-ms call is too slow for 8 modules (BUG-13).
+    for (int n = 0; n < BATTERY_CAN_MAX_FRAMES_PER_CALL && ACAN_T4::BATTERY_CAN.receive(msg); n++)
     {
         for (int i = 0; i < numModules; i++)
         {
@@ -477,6 +478,18 @@ bool BatteryPack::get_cell_temperature(byte cellIndex, float &temperature)
         temperature = 0.0;
         return false;
     }
+}
+
+bool BatteryPack::has_valid_cell_data()
+{
+    for (int m = 0; m < numModules; m++)
+    {
+        if (modules[m].getState() == BatteryModule::OPERATING)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool BatteryPack::get_any_module_balancing()

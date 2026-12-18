@@ -95,16 +95,17 @@ def test_tc_can_04_current_sign_discharge_positive(bench):
     assert bench.nodes["vcu"].rx["voltage"]["pack_current"] > 50
 
 
-@xfail_bug("BUG-12", "with no module OPERATING the firmware sends sentinel values (10 V -> byte overflow)")
 def test_tc_can_05_no_garbage_when_battery_missing(make_bench):
-    """TC-CAN-05: without CMU data the BMS sends 0 / 'not available', never wrapped sentinel values."""
+    """TC-CAN-05 (BUG-12): without CMU data the BMS sends raw 0 for cell min/max voltage and
+    temperature (owner, 2026-12-18), never wrapped sentinel values."""
     bench = make_bench()
     bench.set("cmu.all_silent", True)
     bench.run_for(1.0)
     dec = bench.nodes["vcu"].rx["voltage"]
-    # firmware: lowest cell = 10.0 V sentinel * 50 = 500 -> uint8 = 244 -> 4.88 V on CAN
-    assert dec["cell_min"] == 0.0 or dec["cell_min"] <= dec["cell_max"]
-    assert bench.nodes["vcu"].rx["temp"]["temp_min"] <= bench.nodes["vcu"].rx["temp"]["temp_max"]
+    assert dec["cell_min"] == 0.0 and dec["cell_max"] == 0.0
+    temp = bench.nodes["vcu"].rx["temp"]
+    assert temp["temp_min"] == -40 and temp["temp_max"] == -40  # raw 0
+    assert temp["cell_delta"] == 0.0
 
 
 def test_tc_vcu_01_bad_crc_is_ignored(bench):
@@ -163,7 +164,6 @@ def test_tc_cmu_04_rx_queue_does_not_overflow(bench):
     assert g(bench, "dut.can.battery.rx_dropped") == 0
 
 
-@xfail_bug("BUG-13", "with 8 CMUs (64 frames per 104 ms) the 1 frame / 2 ms reader falls behind")
 def test_tc_cmu_05_rx_queue_with_8_modules(make_bench):
     """TC-CMU-05: an 8-module pack is read without loss and without growing latency."""
     bench = make_bench(pack={"module_ids": [0, 1, 2, 3, 4, 5, 6, 7]})

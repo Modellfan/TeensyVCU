@@ -39,10 +39,10 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed (master), issue closed 2026-12-17** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
 | BUG-09 | – **fixed (master, 2026-12-17)** | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09, TC-CON-09/-09b/-10 (pass) | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
-| BUG-10 | high | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
-| BUG-11 | high | A CMU sending only corrupt frames never times out | SIL TC-PROT-07 | [#95](https://github.com/Modellfan/TeensyVCU/issues/95) |
-| BUG-12 | high | Sentinel values are sent on CAN when no module is OPERATING (e.g. 206 °C max temp) | SIL TC-CAN-05 | [#96](https://github.com/Modellfan/TeensyVCU/issues/96) |
-| BUG-13 | medium | Battery CAN reader takes 1 frame / 2 ms: overflows with 8 modules, marginal with 7 | SIL TC-CMU-05 | [#97](https://github.com/Modellfan/TeensyVCU/issues/97) |
+| BUG-10 | – **fixed (master, 2026-12-18)** | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
+| BUG-11 | – **fixed (master, 2026-12-18)** | A CMU sending only corrupt frames never times out | SIL TC-PROT-07 | [#95](https://github.com/Modellfan/TeensyVCU/issues/95) |
+| BUG-12 | – **fixed (master, 2026-12-18)** | Sentinel values are sent on CAN when no module is OPERATING (e.g. 206 °C max temp) | SIL TC-CAN-05 | [#96](https://github.com/Modellfan/TeensyVCU/issues/96) |
+| BUG-13 | – **fixed (master, 2026-12-18)** | Battery CAN reader takes 1 frame / 2 ms: overflows with 8 modules, marginal with 7 | SIL TC-CMU-05 | [#97](https://github.com/Modellfan/TeensyVCU/issues/97) |
 | BUG-14 | medium | Console command `cs` blocks the main loop and latches a shunt timeout fault | SIL TC-FLT-10 | [#98](https://github.com/Modellfan/TeensyVCU/issues/98) |
 | BUG-15 | medium | `Contactor::setFeedbackDisabled(true)` maps output LOW to CLOSED | review | [#99](https://github.com/Modellfan/TeensyVCU/issues/99) |
 | BUG-16 | medium | Contactor manager DTC is overwritten instead of accumulated | SIL TC-CON-15 | [#100](https://github.com/Modellfan/TeensyVCU/issues/100) |
@@ -259,7 +259,7 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   open negative without demand is no fault; on a close request it waits up to 1 s
   (`CONTACTOR_NEGATIVE_WAIT_MS`) without precharging, then FAULT `DTC_COM_NEGATIVE_CONTACTOR_FAULT`.
 
-### BUG-10 – CRC not checked for module 4 (and every ID missing in the table)
+### BUG-10 – CRC not checked for module 4 (and every ID missing in the table) (fixed 2026-12-18: 0x1x4 entries added, computed, not confirmed on a real CMU)
 - **Where:** `CRC8BMW/crc8bmw_i3.h` (no entries 0x1x4), `crc8_sae_fast.h` `check_crc8_lookup_fast`:
   "ID is NOT found → skip CRC and return true".
 - **Effect:** with an 8-module pack or a CMU re-addressed to ID 4, corrupt frames are accepted
@@ -269,14 +269,14 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   0x154 = 0x45, 0x164 = 0x67, 0x174 = 0x79 (`xil/teensy_bms/protocol.py: i3_xorout()`).
 - **Evidence:** SIL TC-PROT-08.
 
-### BUG-11 – A CMU sending only corrupt frames never times out
+### BUG-11 – A CMU sending only corrupt frames never times out (fixed 2026-12-18: `lastUpdate` after the CRC check)
 - **Where:** `module.cpp:62` `lastUpdate = millis();` before `:64` `if (!check_crc(msg)) return;`.
 - **Effect:** the module stays OPERATING with frozen cell values; only the CRC counter grows
   (deliberately not a fault, commit 92d4573). Stale voltages are used for protection and SOC.
 - **Evidence:** SIL TC-PROT-07.
 - **Fix:** refresh `lastUpdate` only after a valid frame (per frame type ideally).
 
-### BUG-12 – Sentinel values on CAN when no module is OPERATING
+### BUG-12 – Sentinel values on CAN when no module is OPERATING (fixed 2026-12-18: raw 0, casts saturate; owner decision)
 - **Where:** `pack.cpp:264-335` return 10.0 V / 0.0 V / 1000 °C / −50 °C when no module is
   OPERATING; `battery_manager.cpp:539-549` casts them to `uint8_t` (out of range → undefined,
   on ARM/x86 wrapped).
@@ -343,7 +343,7 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Fix (2026-12-17, owner decision #127):** when byte 1 returns to 0 the BMS goes SHUTDOWN -> INIT
   (normal start attempt). TC-CON-22 passed. Related: #102 (latched faults).
 
-### BUG-13 – Battery CAN reader too slow for 8 modules
+### BUG-13 – Battery CAN reader too slow for 8 modules (fixed 2026-12-18: up to 32 frames per call)
 - **Where:** `comms_bms.cpp:78` 2 ms task, `pack.cpp:178` reads **one** frame per call.
 - **Numbers:** 7 frames per module per poll, all modules every 104 ms: 7 modules = 0.47 frames/ms,
   8 modules = 0.54 frames/ms, reader = 0.5 frames/ms.

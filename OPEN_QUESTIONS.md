@@ -28,8 +28,8 @@ then move; MIT if you want to reuse it in non-GPL projects.
 ## Block 2 – System facts the models and requirements depend on (10 min)
 
 **Q-02 Pack configuration.** Model: 7 modules, CMU IDs 0,1,2,3,5,6,7 (no ID 4), derived from
-the CRC table and `PACK_WAIT_FOR_NUM_MODULES 7`. Correct? Will an 8th module ever come? (affects
-BUG-13 urgency).
+the CRC table and `PACK_WAIT_FOR_NUM_MODULES 7`. Correct? Will an 8th module ever come? (BUG-13 fixed 2026-12-18; an
+8-module pack is read without loss in SIL.)
 
 **Q-03 Negative contactor and supplies – answered (2026-12-17).** From the fuse box schematic
 (rev 1.0, 2025-04-10) and Zombie-Slave `include/lvdu.h`:

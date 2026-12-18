@@ -36,16 +36,16 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Type:** functional · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must acquire all 12 cell voltages, 4 module temperatures, the module total voltage and the CMU internal temperature of every installed module at least every 110 ms by polling the BMW i3 CMUs on the battery bus.
 - **Acceptance:** Given a pack with all CMUs present; when the BMS runs for 10 s; then every cell value seen by the firmware differs from the CMU value by ≤ 1 mV and each module is polled every 104 ms ± 5 ms (8 polls × 13 ms, code).
-- **Implementation:** `pack.cpp request_data()/read_message()`, `module.cpp`. Reader takes one frame per 2 ms (BUG-13: too slow for 8 modules).
-- **Evidence:** SIL TC-CMU-01, TC-CMU-02, TC-CMU-04 passed; TC-CMU-05 (8 modules) fails (BUG-13).
+- **Implementation:** `pack.cpp request_data()/read_message()`, `module.cpp`. The reader drains up to 32 frames per 2-ms call (BUG-13 fixed 2026-12-18).
+- **Evidence (2026-12-18, master):** SIL TC-CMU-01, -02, -04, -05 (8 modules, 20 s, no RX loss) passed.
 - **Open:** Q-02 module count/IDs; Q-25 real CMU timing (model assumption).
 
 ### BMS-REQ-002 – Integrity and supervision of CMU data
 - **Type:** functional / safety · **Priority:** must · **Status:** draft
 - **Requirement:** The BMS must accept CMU data only from frames with a valid CRC and must declare a module faulty (`TIMED_OUT`) when no valid frame of that module arrived for more than 300 ms (code). CRC failures are counted per module.
 - **Acceptance:** (a) a CMU that stops sending → module FAULT with `TIMED_OUT` within 400 ms; (b) a CMU that sends only frames with wrong CRC → no value is taken over and the module faults within 400 ms; (c) applies to every module ID 0…7.
-- **Implementation:** partly. (a) works; (b) fails because the timeout is refreshed before the CRC check (BUG-11); (c) IDs missing in the CRC table are not checked (BUG-10).
-- **Evidence:** SIL TC-PROT-06 passed; TC-PROT-07 and TC-PROT-08 fail.
+- **Implementation:** yes (2026-12-18). The timeout is refreshed only by frames with a valid CRC (BUG-11); the CRC table covers all module IDs 0…7, the ID-4 values are computed, not yet seen on a real CMU (BUG-10). A CMU that never sends a valid frame stays INIT and is never used.
+- **Evidence (2026-12-18, master):** SIL TC-PROT-06, -07, -08 passed.
 - **Open:** Q-12 whether CRC errors alone shall ever lead to a fault (commit 92d4573 decided "no").
 
 ### BMS-REQ-003 – Plausibility of CMU data
@@ -123,8 +123,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 - **Acceptance:** 2 s trace: cycle times ± 10 %, all CRCs valid, counters continuous; pack voltage matches the latest accepted U1 within CAN quantisation (0.1 V), including after module loss; with all CMUs silent no temperature > 127 °C or cell voltage > max.
 - **U1 validity (implemented, owner approved 2026-12-16):** Accept only status-good, standard data frames with nonnegative U1 within the documented CAN range; retain the last accepted value (initial 0) and flag it invalid when unavailable, status/range invalid or older than 100 ms (owner-approved default). No CMU fallback. HMI power uses the same source and skips samples while U1 is invalid. No new automatic fault reaction is specified here.
 - **#122 evidence:** code inspection and target build only; no new SIL/hardware evidence. Existing TC-CAN-03 checks normal voltage, but does not prove module-loss or U1-validity behaviour.
-- **Implementation:** content/CRC/counter yes; sign (BUG-08), cycle of 0x41D/0x41E (BUG-21) and sentinel values (BUG-12) deviate.
-- **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04, TC-CAN-05 fail.
+- **Implementation:** content/CRC/counter yes; sign (BUG-08) and cycle of 0x41D/0x41E (BUG-21) deviate; without any OPERATING module cell voltages and temperatures are sent as raw 0 (BUG-12 fixed 2026-12-18, owner), all casts saturate.
+- **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04 fail; TC-CAN-05 passed 2026-12-18.
 - **Issue #124 extension (implemented, owner reviewed and approved 2026-12-16):** Supplementary contactor telemetry must use the dedicated identifier and unchanged payload defined in `CAN_Message_Packing.md`, outside OpenInverter SDO request/reply identifiers. No copy may be sent on the old SDO-conflicting identifier.
 - **Additional acceptance:** From boot through OPEN, CLOSED, loaded operation and coil-supply fault, telemetry is standard Classical CAN, DLC 8, every 100 ms ± 10 ms; states, DTCs and flags retain their documented encoding. No BMS-originated frame uses the SDO ranges 0x580–0x5FF or 0x600–0x67F. Test: TC-CAN-08. Overall requirement remains draft; vehicle integration is not verified.
 - **Issue #125 extension (implemented 2026-12-17, owner chose the info frame):** The BMS must send its firmware version and the git commit of the build once per second as defined in `CAN_Message_Packing.md` (0x421). 0x41C byte 4 is the contactor manager's sequence state; its meaning is documented there (not the contact positions).

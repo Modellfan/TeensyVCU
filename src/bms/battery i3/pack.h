@@ -58,6 +58,7 @@ public:
     bool get_balancing_active();
     float get_balancing_voltage();
     bool get_any_module_balancing();
+    bool has_valid_cell_data(); // at least one module OPERATING (BUG-12)
     
     //   Voltage
     float get_lowest_cell_voltage();

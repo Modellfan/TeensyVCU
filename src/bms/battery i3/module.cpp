@@ -59,12 +59,12 @@ void BatteryModule::process_message(CANMessage &msg)
         return;
     }
 
-    lastUpdate = millis();
-
     if (!check_crc(msg))
     {
-        return;
+        return; // a corrupt frame does not keep the module alive (BUG-11)
     }
+
+    lastUpdate = millis();
 
     switch (msg.id & 0x0F0) // removes the module spicif part of the message id
     {

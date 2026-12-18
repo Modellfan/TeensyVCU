@@ -10,7 +10,7 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing)
 - **Requirements:** BMS-REQ-001, -005, -011
 - **Decision:** Teensy 4.1 (i.MX RT1062), Arduino framework via PlatformIO, ACAN_T4 driver, one CAN controller per bus: can1 = IVT-S, can2 = BMW i3 CMUs, can3 = VCU, all 500 kbit/s. Pins in `src/settings.h`.
-- **Consequences:** buses are electrically separated, so CMU traffic cannot disturb the vehicle bus. The CMU bus is close to its read capacity with the current reader (BUG-13).
+- **Consequences:** buses are electrically separated, so CMU traffic cannot disturb the vehicle bus. The reader drains up to 32 frames per 2-ms call (BUG-13 fixed 2026-12-18).
 
 ## BMS-DEC-002 – Cooperative scheduling with TaskScheduler (existing)
 - **Status:** accepted (existing)
@@ -27,8 +27,8 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 ## BMS-DEC-004 – BMW i3 CMU protocol with learned per-ID CRC table (existing)
 - **Status:** accepted (existing)
 - **Requirements:** BMS-REQ-001, -002
-- **Decision:** CRC-8/SAE-J1850 over the 7 data bytes with a per-ID final XOR from a learned table; IDs not in the table are not checked; CRC errors are counted but are not a fault (commit 92d4573).
-- **Consequences:** module ID 4 is unprotected (BUG-10). The table is affine in the ID bits, so all values can be computed (proposal in BUGS.md).
+- **Decision:** CRC-8/SAE-J1850 over the 7 data bytes with a per-ID final XOR from a learned table; IDs not in the table are not checked; CRC errors are counted but are not a fault (commit 92d4573); only a valid frame refreshes the module timeout (BUG-11, 2026-12-18), so a CMU sending only corrupt frames times out.
+- **Consequences:** the table is affine in the ID bits; the ID-4 values (0x1x4) were computed and added (BUG-10, 2026-12-18), they are not confirmed on a real CMU.
 
 ## BMS-DEC-005 – Enhanced coulomb counting with persistent offset model (existing)
 - **Status:** accepted (existing)

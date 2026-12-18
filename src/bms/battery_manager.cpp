@@ -779,14 +779,18 @@ void BMS::send_battery_status_message()
     msg.id = BMS_MSG_VOLTAGE;
     msg.len = 8;
     // Last good U1 (initially zero); invalid/stale data is flagged in 0x41C byte 5.
-    uint16_t pack_v = static_cast<uint16_t>(get_pack_voltage() * 10.0f);
-    uint16_t pack_i = (uint16_t)((param::current * 10.0f) + 5000.0f);
+    uint16_t pack_v = static_cast<uint16_t>(std::clamp(get_pack_voltage() * 10.0f, 0.0f, 65535.0f));
+    uint16_t pack_i = static_cast<uint16_t>(std::clamp((param::current * 10.0f) + 5000.0f, 0.0f, 65535.0f));
+    // Without any OPERATING module the pack getters return sentinels: send 0 (owner, BUG-12);
+    // the invalidity is reported by DTC_BMS_PACK_FAULT / BMS FAULT.
+    const bool cell_data_valid = batteryPack.has_valid_cell_data();
+    auto to_u8 = [](float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255.0f)); };
     msg.data[0] = pack_v & 0xFF;
     msg.data[1] = pack_v >> 8;
     msg.data[2] = pack_i & 0xFF;
     msg.data[3] = pack_i >> 8;
-    msg.data[4] = (uint8_t)(batteryPack.get_lowest_cell_voltage() * 50.0f);
-    msg.data[5] = (uint8_t)(batteryPack.get_highest_cell_voltage() * 50.0f);
+    msg.data[4] = cell_data_valid ? to_u8(batteryPack.get_lowest_cell_voltage() * 50.0f) : 0;
+    msg.data[5] = cell_data_valid ? to_u8(batteryPack.get_highest_cell_voltage() * 50.0f) : 0;
     msg.data[6] = msg1_counter & 0x0F;
     msg.data[7] = 0;
     msg.data[7] = can_crc8(msg.data);
@@ -794,17 +798,17 @@ void BMS::send_battery_status_message()
     msg1_counter = (msg1_counter + 1) & 0x0F;
 
     msg.id = BMS_MSG_CELL_TEMP;
-    uint8_t minT = (uint8_t)(batteryPack.get_lowest_temperature() + 40.0f);
-    uint8_t maxT = (uint8_t)(batteryPack.get_highest_temperature() + 40.0f);
+    uint8_t minT = cell_data_valid ? to_u8(batteryPack.get_lowest_temperature() + 40.0f) : 0;
+    uint8_t maxT = cell_data_valid ? to_u8(batteryPack.get_highest_temperature() + 40.0f) : 0;
     float balancingTargetVoltage = batteryPack.get_balancing_active()
                                        ? batteryPack.get_balancing_voltage()
                                        : 0.0f;
     balancingTargetVoltage =
         std::clamp(balancingTargetVoltage, 0.0f, 5.1f);
     uint8_t balancingTarget = static_cast<uint8_t>(balancingTargetVoltage * 50.0f);
-    const float cellDeltaScaled = batteryPack.get_delta_cell_voltage() * 500.0f;
+    const float cellDeltaScaled = cell_data_valid ? batteryPack.get_delta_cell_voltage() * 500.0f : 0.0f;
     uint8_t cellDelta = static_cast<uint8_t>(std::clamp(cellDeltaScaled, 0.0f, 255.0f));
-    uint16_t packPower = (uint16_t)((param::power / 1000.0f) * 100.0f + 30000.0f);
+    uint16_t packPower = static_cast<uint16_t>(std::clamp((param::power / 1000.0f) * 100.0f + 30000.0f, 0.0f, 65535.0f));
     msg.data[0] = minT;
     msg.data[1] = maxT;
     msg.data[2] = balancingTarget;

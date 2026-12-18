@@ -16,6 +16,7 @@
 #define CMU_MAX_DELTA_MODULE_CELL_VOLTAGE 5.00f
 #define CMU_MIN_PLAUSIBLE_VOLTAGE 1.50f // = SAFETY_LIMIT_DISCHARGE; deeper cells stay chargeable (Q-39)
 #define CMU_MAX_PLAUSIBLE_VOLTAGE 5.00f
+#define BATTERY_CAN_MAX_FRAMES_PER_CALL 32 // CMU frames read per 2-ms call (BUG-13); 8 modules need ~1.1 per call
 #define CMU_MAX_PLAUSIBLE_TEMPERATURE 80.00f
 #define CMU_MIN_PLAUSIBLE_TEMPERATURE -40.00f
 #define CMU_CRC_ERROR_THRESHOLD 3                    
