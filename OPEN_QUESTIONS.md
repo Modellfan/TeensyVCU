@@ -106,7 +106,7 @@ selectable/persistent; precharge stays closed during normal HV operation
 (BMS-DEC-006/-009). Still open: real resistor rating, DC-link capacitance,
 load enables during precharge and review of timed-precharge limitations (#101).
 
-**Q-14 Shunt fault/current invalidity – partially decided.** While closed the BMS does not
+**Q-14 Shunt fault/current invalidity – decided 2026-12-18 → BMS-DEC-019** (without a live current the BMS never opens). While closed the BMS does not
 open on a shunt fault (BMS-DEC-013; limits per BMS-DEC-012). Still open: how to release a VCU
 open request when the measured current is frozen or unavailable (#90, BUG-06). The former
 proposal to open after 2 s is withdrawn (no forced opening under load).

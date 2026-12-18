@@ -2,6 +2,8 @@
 
 namespace param {
 float current = 0.0f;
+uint32_t current_valid_ms = 0;
+bool current_status_ok = false;
 float u_input_hvbox = 0.0f;
 float u_output_hvbox = 0.0f;
 float u3 = 0.0f;

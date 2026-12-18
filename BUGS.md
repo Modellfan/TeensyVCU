@@ -35,7 +35,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-03 | – **fixed (master, 2026-12-17)** | No cell over-/under-voltage or over-temperature protection (BMS-DEC-018) | SIL TC-PROT-01/-02/-03 (pass) | [#87](https://github.com/Modellfan/TeensyVCU/issues/87) |
 | BUG-04 | – **by design** (BMS-DEC-013), issue closed 2026-12-17 | VCU communication loss: contactors stay closed is required; balancing keeps the last vehicle state (no cell bleeds outside STANDBY/CHARGE) | SIL TC-FLT-01 (passes as requirement) | [#88](https://github.com/Modellfan/TeensyVCU/issues/88) |
 | BUG-05 | – issue closed 2026-12-17 | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
-| BUG-06 | high | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04 (TC-CON-04 now checks the required waiting) | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
+| BUG-06 | – **fixed (master, 2026-12-18)** | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04/-04b/-04c (pass), TC-CON-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed (master), issue closed 2026-12-17** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
 | BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
 | BUG-09 | – **fixed (master, 2026-12-17)** | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09, TC-CON-09/-09b/-10 (pass) | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
@@ -198,7 +198,7 @@ which is never written (BUG-22).
 - **Evidence after fix (2026-12-16):** TC-CAN-08: 4 passed (OPEN, CLOSED, loaded, supply loss); Teensy 4.1 PlatformIO build passed. Both DBCs loaded with cantools in strict mode; five reference payloads decoded and re-encoded correctly, and all pre-existing message definitions stayed unchanged.
 - **Status:** fixed, owner reviewed and approved 2026-12-16. No hardware evidence or deployment; overall SIL result is recorded in TESTPLAN.md separately.
 
-### BUG-06 – Opening decisions with frozen/unknown current
+### BUG-06 – Opening decisions with frozen/unknown current (fixed 2026-12-18, BMS-DEC-019)
 - **Owner policy update (2026-12-16):** Waiting above the current gate is intended; no forced-opening timeout is wanted (#127/BMS-REQ-008). The remaining issue is current validity / what to do when current is unavailable. Historical tests expecting forced opening need revised oracles.
 - **Where:** `contactor_manager.cpp:185` `if (canOpenPositiveContactor())`, `:545-548`
   uses `param::current`, which freezes at the last value when the shunt faults (`current.h`
@@ -209,7 +209,9 @@ which is never written (BUG-22).
 - **Evidence:** SIL TC-CON-04, TC-FLT-04.
 - **Status 2026-12-17:** effect (a) is required behaviour (BMS-DEC-013); TC-CON-04 now checks it and
   passes. Remaining: (b) treat a stale current as invalid and decide the opening on a shunt fault
-  (TC-FLT-04, xfail).
+  (TC-FLT-04). **Closed 2026-12-18 (BMS-DEC-019):** the gate uses the live current also during a
+  shunt FAULT (overcurrent, temperature, TC-FLT-04c) and again after the shunt recovers (TC-FLT-04b);
+  without a live current the BMS never opens by owner decision (by design, TC-FLT-04).
 
 ### BUG-07 – SOC starts at 0 % and the OCV correction stops at 20 %
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** Regions decided by `soc_ocv`; outside the low region `b`

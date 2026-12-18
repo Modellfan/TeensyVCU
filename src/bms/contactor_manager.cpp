@@ -507,6 +507,14 @@ float Contactormanager::getPositiveOpenCurrentLimit() const
 
 bool Contactormanager::canOpenPositiveContactor() const
 {
+    // The positive opens only at a live, measured |I| within the limit, without a time limit, also
+    // during a shunt FAULT with live current (e.g. overcurrent, BMS-REQ-008). Without a live current
+    // (no current frame without status error for 100 ms: param::current is frozen) it never opens:
+    // the contactors open when the measurement returns or with Kl.15v (owner, BMS-DEC-019, BUG-06).
+    if (!shuntCurrentValid())
+    {
+        return false;
+    }
     return std::fabs(param::current) <= _positiveOpenCurrentLimit_A;
 }
 

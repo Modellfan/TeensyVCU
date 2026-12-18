@@ -78,6 +78,13 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Alternatives:** power frames alone (simpler, but every lost frame loses its energy); the Wh counter alone split by the sign of its change (up to 1 Wh in the wrong counter at every direction change); store the totals in the EEPROM record (survives restarts, but a power loss between two saves loses energy, the record layout needs a migration, and more flash writes); periodic saves (flash wear); extend 0x41E (no free bytes).
 - **Consequences:** no persistence code and no EEPROM format change. A restart is missed only if both counters after the restart already exceed their last values before the mVCU sees a frame; the energy of the BMS start-up seconds before the first frame is included in the new counters. The receiver contract is part of `CAN_Message_Packing.md`; the mVCU must implement it (tracked in Modellfan/esp32VCU#46, umbrella eBoxster#58). 0x420 is free on the local BMS/mVCU sources (only the unused VW PQ codec in esp32VCU names it); no full vehicle-bus audit.
 
+## BMS-DEC-019 – Opening without a valid current (#90, BUG-06)
+- **Status:** accepted (owner, 2026-12-18; answers the open part of Q-14)
+- **Requirements:** BMS-REQ-008, -016
+- **Decision:** the current is valid while current frames without status error arrive (at most 100 ms old), independent of the shunt state: a shunt FAULT for overcurrent or temperature still has a live current and the 2-A gate applies (owner, 2026-12-18: opening under a measured high current must never happen). With a valid current the 2-A gate applies without a time limit. Without a valid current the BMS never opens (owner, 2026-12-18: "never open is the safe state in a fault"): the contactors open when the measurement returns at ≤ 2 A, or with Kl.15v. The BMS state stays FAULT (BMS-DEC-017).
+- **Alternatives:** validity = shunt OPERATING (rejected: after an overcurrent fault it would open under the measured current); open 1 s after the request without a valid current (rejected by the owner: opening without knowing the current); open at once; substitute current from the VCU (new CAN signal, changes in Zombie-Slave).
+- **Consequences:** after a complete loss of the current measurement the contactors stay closed until the measurement returns or Kl.15v goes off; the latter can open under load if the VCU has not stopped it. The BMS reports the fault (DTC shunt fault, BMS FAULT).
+
 ## BMS-DEC-018 – Cell protection: warning and fault levels, CAN signals (#87)
 - **Status:** accepted (owner, 2026-12-17; answers Q-07, Q-08 high-temperature part)
 - **Requirements:** BMS-REQ-014, -015, -016

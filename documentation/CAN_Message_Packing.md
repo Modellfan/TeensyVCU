@@ -189,7 +189,7 @@ CRC byte.
 | 7 bit1 | Contactor supply available | bool | `0=false`, `1=true` |
 | 7 bit2 | Positive contactor feedback | bool | `0=open`, `1=closed` |
 | 7 bit3 | Precharge contactor feedback | bool | `0=open`, `1=closed` |
-| 7 bit4 | Positive contactor can open | bool | `0=no`, `1=yes` |
+| 7 bit4 | Positive contactor can open | bool | `0=no`, `1=yes`; live \|I\| ≤ limit; always 0 without a live current (no valid current frame for 100 ms, BMS-DEC-019) |
 | 7 bit7:5 | reserved |  | transmit `0` |
 
 ## MSG6: `BMS_ENERGY_COUNTERS` (0x420, 1 Hz)

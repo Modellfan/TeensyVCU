@@ -240,9 +240,10 @@ def test_tc_flt_03_limp_home_limits_in_fault(bench):
     assert g(bench, "dut.bms.max_charge_current") == 0.0
 
 
-@xfail_bug("BUG-06", "shunt fault freezes param::current; contactors can then never open normally")
 def test_tc_flt_04_shunt_loss_while_driving(bench):
-    """TC-FLT-04: shunt lost while driving at 100 A: after the load stops the contactors must open on request."""
+    """TC-FLT-04 (BUG-06, BMS-DEC-019): shunt lost while driving at 30 kW (current frozen). Without a
+    live current the contactors never open on the VCU's request; when the measurement returns at
+    0 A they open (manager OPEN, BMS FAULT latched, BMS-DEC-017)."""
     boot(bench)
     close_hv(bench)
     bench.set("hv.drive_power_kw", 30)
@@ -250,10 +251,53 @@ def test_tc_flt_04_shunt_loss_while_driving(bench):
     bench.set("shunt.silent", True)
     bench.run_for(0.5)
     assert g(bench, "dut.shunt.state") == 2
+    assert abs(g(bench, "dut.shunt.current")) > 2  # frozen at the last value
     bench.set("hv.drive_power_kw", 0)
     bench.set("vcu.close_contactors", False)
     bench.run_for(5.0)
+    assert bench.nodes["hv"].pos.closed, "opened without a live current"
+    bench.set("shunt.silent", False)
+    bench.run_for(4.0)
+    assert not bench.nodes["hv"].pos.closed and not bench.nodes["hv"].pre.closed
     assert g(bench, "dut.contactor.state") == CM_OPEN
+    assert g(bench, "dut.bms.state") == BMS_FAULT
+
+
+def test_tc_flt_04b_shunt_recovers_gate_uses_current(bench):
+    """TC-FLT-04b: the shunt recovers (frames return) while closed under load: the 2-A gate uses the
+    live current again, so an open request under 20 kW keeps the contactors closed (BMS-REQ-008)."""
+    boot(bench)
+    close_hv(bench)
+    bench.set("hv.drive_power_kw", 20)
+    bench.set("shunt.silent", True)
+    bench.run_for(0.5)
+    bench.set("shunt.silent", False)
+    bench.run_for(0.5)
+    assert g(bench, "dut.shunt.state") == 1
+    bench.set("vcu.close_contactors", False)
+    bench.run_for(3.0)
+    assert bench.nodes["hv"].pos.closed
+    bench.set("hv.drive_power_kw", 0)
+    bench.run_for(4.0)
+    assert not bench.nodes["hv"].pos.closed
+
+
+def test_tc_flt_04c_overcurrent_fault_keeps_current_gate(bench):
+    """TC-FLT-04c (BMS-DEC-019): a shunt FAULT for overcurrent (> 409 A) still delivers a live
+    current, so an open request keeps the contactors closed for as long as the current is above
+    2 A."""
+    boot(bench)
+    close_hv(bench)
+    bench.set("shunt.current_offset_a", 450)
+    bench.run_for(0.3)
+    assert g(bench, "dut.shunt.state") == 2 and int(g(bench, "dut.shunt.dtc")) & 0x04
+    bench.set("vcu.close_contactors", False)
+    bench.run_for(3.0)
+    assert bench.nodes["hv"].pos.closed, "opened under 450 A"
+    bench.set("shunt.current_offset_a", 0)
+    bench.run_for(4.0)
+    assert not bench.nodes["hv"].pos.closed
+    assert bench.nodes["hv"].pos.break_count_under_load == 0
 
 
 def test_tc_flt_05_shunt_overcurrent(bench):

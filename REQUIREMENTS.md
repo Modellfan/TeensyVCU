@@ -90,10 +90,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-008 – Opening sequence
 - **Type:** functional / safety · **Priority:** must · **Status:** draft (owner confirmed no-forced-opening policy in #127)
-- **Requirement:** On an open request, wait until measured |I| is within the configured opening limit (default 2 A), then open positive and precharge in the existing sequence (precharge 2 s later). No elapsed timeout may force opening under load (owner decision 2026-12-16).
-- **Acceptance:** An open request with persistent current above the limit leaves positive closed, regardless of wait duration. Once current is within the limit, positive opens within 0.2 s, precharge 2 s later.
-- **Implementation:** current gate exists. Handling an invalid/frozen current after shunt failure remains open (#90); no forced-opening timeout is required.
-- **Evidence:** TC-CON-02/-03 cover the normal gate/sequence; TC-CON-04 (oracle revised to the no-forced-opening policy) passed 2026-12-17. TC-FLT-04 needs a current-validity decision. No new run.
+- **Requirement:** On an open request, wait until measured |I| is within the configured opening limit (default 2 A), then open positive and precharge in the existing sequence (precharge 2 s later). No elapsed timeout may force opening under load (owner decision 2026-12-16). Without a live current (no current frame without status error for 100 ms) the positive never opens (BMS-DEC-019); a shunt FAULT with a live current (e.g. overcurrent) keeps the 2-A gate.
+- **Acceptance:** An open request with persistent current above the limit leaves positive closed, regardless of wait duration. Once current is within the limit, positive opens within 0.2 s, precharge 2 s later. Shunt silent while closed: positive stays closed after the open request (5 s), opens when frames return at 0 A; after the shunt recovers the gate uses the live current again; shunt FAULT for overcurrent (450 A) → stays closed, no break under load.
+- **Implementation:** yes; invalid current handled per BMS-DEC-019 (BUG-06 fixed 2026-12-18).
+- **Evidence (2026-12-18, master):** SIL TC-CON-02/-03/-04, TC-FLT-04, -04b, -04c passed.
 
 ### BMS-REQ-009 – Contactor supervision
 - **Type:** safety · **Priority:** must · **Status:** draft

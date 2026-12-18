@@ -26,8 +26,8 @@ stateDiagram-v2
   }
   CLOSING_POSITIVE --> CLOSED : 2 s or voltage match, positive aux closed
   CLOSED --> CLOSED : contactor or BMS fault, coils stay on
-  CLOSED --> OPENING_POSITIVE : open request, current ≤ 2 A
-  CLOSED --> FAULT : open request after fault while closed, current ≤ 2 A
+  CLOSED --> OPENING_POSITIVE : open request, live current ≤ 2 A
+  CLOSED --> FAULT : open request after fault while closed, same gate
   SEQ --> FAULT : contactor fault or negative still open 1 s after close request, coils off
   FAULT --> [*] : only a BMS restart leaves FAULT
 

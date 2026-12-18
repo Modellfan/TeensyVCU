@@ -57,6 +57,8 @@ static constexpr uint16_t SHUNT_WH_MISSING_W_FRAMES = 50U; // 1 s
 namespace param
 {
   extern float current;
+  extern uint32_t current_valid_ms; // millis() of the last current frame without system error, 0 = none
+  extern bool current_status_ok;    // last current frame had no status error
   extern float u_input_hvbox;
   extern float u_output_hvbox;
   extern float u3;
@@ -69,6 +71,15 @@ namespace param
   extern float current_dA_per_s;
   extern ShuntState state;
   extern ShuntDTC dtc;
+}
+
+// The measured current is valid while current frames without status error keep arriving
+// (at most ISA_SHUNT_TIMEOUT old), independent of the shunt state: a shunt FAULT for overcurrent or
+// temperature still delivers a live current (BMS-DEC-019, BUG-06).
+inline bool shuntCurrentValid()
+{
+  return param::current_valid_ms != 0U && param::current_status_ok &&
+         static_cast<uint32_t>(millis() - param::current_valid_ms) <= ISA_SHUNT_TIMEOUT;
 }
 
 // -----------------------------------------------------------------------------
@@ -157,6 +168,8 @@ public:
     }
 
     param::current = 0.0f;
+    param::current_valid_ms = 0;
+    param::current_status_ok = false;
     param::u_input_hvbox = 0.0f;
     param::u_output_hvbox = 0.0f;
     param::u3 = 0.0f;
@@ -215,11 +228,13 @@ public:
     { // Current [1 mA / LSB]
       _st_I = parseStatus_(b1);
       handleStatusFault_(_st_I, SHUNT_DTC_STATUS_I_ERROR, StatusChannel::I);
+      param::current_status_ok = !hasStatusError_(_st_I);
       if (!_st_I.system_err)
       {
         // Flip IVT-S sign so discharge is negative and charge is positive.
         _cur_A = -raw / 1000.0f;
         param::current = _cur_A;
+        param::current_valid_ms = (now == 0U) ? 1U : now;
         _last_valid_ms = now;
         if (_state == STATE::INIT)
         {
