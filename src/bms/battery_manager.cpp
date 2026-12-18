@@ -408,13 +408,14 @@ void BMS::update_energy_metrics() //FOr HMI
     const float available_wh = remaining_wh;
     const float deficit_wh = measured_capacity_Wh - remaining_wh;
 
+    // Sign convention: charge positive, discharge negative (SAE J1939 SPN 5920, BMS-DEC-020).
     if (avg_power_w > BMS_ENERGY_MIN_VALID_POWER_W)
     {
-        time_remaining_s = (available_wh * 3600.0f) / avg_power_w;
+        time_remaining_s = (deficit_wh * 3600.0f) / avg_power_w; // charging: time to full
     }
     else if (avg_power_w < -BMS_ENERGY_MIN_VALID_POWER_W)
     {
-        time_remaining_s = (deficit_wh * 3600.0f) / -avg_power_w;
+        time_remaining_s = (available_wh * 3600.0f) / -avg_power_w; // discharging: time to empty
     }
     else
     {

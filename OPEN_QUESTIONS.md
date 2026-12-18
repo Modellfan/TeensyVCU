@@ -59,12 +59,12 @@ start-up frames, counters).
 
 ## Block 3 – Interface conventions (5 min)
 
-**Q-05 Sign convention on CAN.** Code: charge positive (IVT-S sign flipped). Documentation:
+**Q-05 Sign convention on CAN – decided 2026-12-18 → BMS-DEC-020 (charge positive, SAE J1939; documentation follows the code).** Code: charge positive (IVT-S sign flipped). Documentation:
 discharge positive. → (a) change code to "discharge positive" (as documented), (b) change the
 documentation. **Recommendation: (a)** only if the VCU side is adapted at the same time —
 which side is cheaper to change?
 
-**Q-06 Cycle time of 0x41D/0x41E.** Documented 1 Hz, sent 10 Hz. **Recommendation:** follow
+**Q-06 Cycle time of 0x41D/0x41E – decided 2026-12-18 → BMS-DEC-020 (10 Hz, documentation follows the code).** Documented 1 Hz, sent 10 Hz. **Recommendation:** follow
 the documentation (1 Hz) unless the VCU display needs 10 Hz.
 
 **Q-24 DBC.** Shall I generate `docs/dbc/bms_vcu.dbc` (and IVT-S, CMU) from the documentation,

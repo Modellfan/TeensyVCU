@@ -22,7 +22,7 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing) – sign convention under review (Q-05)
 - **Requirements:** BMS-REQ-005, -012
 - **Decision:** IVT-S default IDs 0x521…0x528, cyclic results configured once by console `cs` (little-endian payload); the firmware flips the sign so that charge current is positive; the As counter is rebased in software (`resetAs()`).
-- **Consequences:** CAN documentation says discharge positive (BUG-08); the software offset is lost on a BMS-only reset (BUG-37).
+- **Consequences:** this charge-positive sign is the CAN convention (BMS-DEC-020); the software offset is lost on a BMS-only reset (BUG-37).
 
 ## BMS-DEC-004 – BMW i3 CMU protocol with learned per-ID CRC table (existing)
 - **Status:** accepted (existing)
@@ -77,6 +77,13 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Decision:** the amount comes from the IVT-S Wh counter (absolute, 100 ms): the change since the previous Wh frame, taken modulo 2^32 so the signed 32-bit counter may wrap. The power frames (20 ms) integrated within that interval only split it: the change is shared in the ratio of their charged and discharged parts, all to one side if they show one direction only; both parts stay ≥ 0 and their difference equals the change. A change larger than 650 kW × interval + 10 Wh is a shunt restart and is not counted (only the power-frame energy of that interval is). Without Wh frames for 1 s the power frames are counted alone and the next Wh frame becomes a new reference. Totals in double precision, never reset. The BMS sends both in the new frame 0x420 (1 Hz, 2 × uint24 in 0.01 kWh, counter, CRC). Nothing is written to EEPROM; the mVCU keeps the trip state and detects a BMS restart by a decreasing counter.
 - **Alternatives:** power frames alone (simpler, but every lost frame loses its energy); the Wh counter alone split by the sign of its change (up to 1 Wh in the wrong counter at every direction change); store the totals in the EEPROM record (survives restarts, but a power loss between two saves loses energy, the record layout needs a migration, and more flash writes); periodic saves (flash wear); extend 0x41E (no free bytes).
 - **Consequences:** no persistence code and no EEPROM format change. A restart is missed only if both counters after the restart already exceed their last values before the mVCU sees a frame; the energy of the BMS start-up seconds before the first frame is included in the new counters. The receiver contract is part of `CAN_Message_Packing.md`; the mVCU must implement it (tracked in Modellfan/esp32VCU#46, umbrella eBoxster#58). 0x420 is free on the local BMS/mVCU sources (only the unused VW PQ codec in esp32VCU names it); no full vehicle-bus audit.
+
+## BMS-DEC-020 – CAN sign convention and cycle of 0x41D/0x41E (#92, #105)
+- **Status:** accepted (owner, 2026-12-18; answers Q-05, Q-06)
+- **Requirements:** BMS-REQ-012, -021
+- **Decision:** current, power and averaged energy per hour on CAN are positive for charge and negative for discharge, as in SAE J1939 SPN 5920 (HV battery current) and as the firmware already sends; the documentation and DBC follow the code. 0x41D and 0x41E stay at 10 Hz (documentation changed from 1 Hz).
+- **Alternatives:** discharge positive (would break the Zombie-Slave charge-done check `actualCurrent < charge_done_current`); 0x41D/0x41E at 1 Hz (esp32VCU marks them stale after 500 ms; BMS state would reach the receivers later).
+- **Consequences:** the HMI remaining time was swapped (time to full while discharging) and is fixed. esp32VCU comments "+ discharge" in `battery_messages.h` are wrong and must follow. Bus load on the separate battery bus stays 2 frames per 100 ms higher than documented before.
 
 ## BMS-DEC-019 – Opening without a valid current (#90, BUG-06)
 - **Status:** accepted (owner, 2026-12-18; answers the open part of Q-14)

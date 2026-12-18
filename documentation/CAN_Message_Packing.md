@@ -3,7 +3,7 @@
 The following tables describe the structure of all CAN messages exchanged between the BMS and VCU.
 
 Sign convention used by the BMS on CAN:
-- Current and power are positive for discharge and negative for charge.
+- Current and power are positive for charge and negative for discharge (SAE J1939 SPN 5920 convention, BMS-DEC-020).
 - The energy counters in 0x420 are both unsigned (one per direction).
 
 ## MSG1: `BMS_VOLTAGE` (0x41A, 10 Hz)
@@ -11,7 +11,7 @@ Sign convention used by the BMS on CAN:
 | Byte | Signal | Type | Scaling/Offset | Range | Notes |
 |-----|--------|------|---------------|-------|-------|
 | 0-1 | Pack Voltage | `uint16` | V x 10 | 0-6500 | 0-650.0 V, 0.1 V resolution |
-| 2-3 | Pack Current | `uint16` | (A x 10) + 5000 | 0-10000 | -500 A to +500 A (positive = discharge, negative = charge) |
+| 2-3 | Pack Current | `uint16` | (A x 10) + 5000 | 0-10000 | -500 A to +500 A (positive = charge, negative = discharge) |
 | 4 | Min Cell Voltage | `uint8` | V x 50 | 0-255 | 0-5.10 V |
 | 5 | Max Cell Voltage | `uint8` | V x 50 | 0-255 | 0-5.10 V |
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
@@ -37,7 +37,7 @@ The 100-ms CAN transmission period stays unchanged.
 | 1 | Max Cell Temp | `uint8` | (degC) + 40 | 0-167 | -40 degC to +127 degC |
 | 2 | Balancing Target Voltage | `uint8` | V x 50 | 0-255 | 0-5.10 V, 0 V when balancing inactive |
 | 3 | Cell Voltage Delta | `uint8` | V x 500 | 0-255 | 0-0.51 V (2 mV resolution; highest minus lowest cell) |
-| 4-5 | Pack Power | `uint16` | (kW x 100) + 30000 | 0-50000 | -300 kW to +200 kW (positive = discharge, negative = charge) |
+| 4-5 | Pack Power | `uint16` | (kW x 100) + 30000 | 0-50000 | -300 kW to +200 kW (positive = charge, negative = discharge) |
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |
 | 7 | CRC8 | `uint8` |  |  |  |
 
@@ -110,7 +110,7 @@ Notes:
 - Byte 4 value `7` means the contactor manager state machine is in `FAULT`.
 - Byte 5 bit `0x08` (`DTC_BMS_CONTACTOR_FAULT`) is a BMS-level fault flag and is not a per-contactor diagnostic bit.
 
-## MSG4: `BMS_SOC_SOH` (0x41D, 1 Hz)
+## MSG4: `BMS_SOC_SOH` (0x41D, 10 Hz)
 
 | Byte | Signal | Type | Scaling/Offset | Range | Notes |
 |-----|--------|------|---------------|-------|-------|
@@ -144,11 +144,11 @@ Balancing Status (evaluated every 1 s in `BMS::update_balancing()`, #126):
 - Diagram source: `diagrams/balancing_status.mmd` (render instructions in `diagrams/README.md`).
 
 
-## MSG5: `BMS_HMI` (0x41E, 1 Hz)
+## MSG5: `BMS_HMI` (0x41E, 10 Hz)
 
 | Byte | Signal | Type | Scaling/Offset | Range | Notes |
 |-----|--------|------|---------------|-------|-------|
-| 0-1 | Averaged Energy per Hour | `int16` | kWh x 100 | -32768-32767 | sign indicates charge (-) or discharge (+) |
+| 0-1 | Averaged Energy per Hour | `int16` | kWh x 100 | -32768-32767 | charge positive, discharge negative (BMS-DEC-020); exponential average |
 | 2-3 | Remaining Time | `uint16` | seconds | 0-65535 | time to empty when discharging, time to full when charging |
 | 4-5 | Remaining Energy | `uint16` | Wh | 0-65535 | energy left |
 | 6 | Counter (4-bit) | `uint8` | lower 4 bits only | 0-15 | bits 7-4 always 0 |

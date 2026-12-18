@@ -67,14 +67,13 @@ def test_tc_can_01_bms_frames_cycle_crc_counter(bench):
         assert all(b == (a + 1) & 0x0F for a, b in zip(ctrs, ctrs[1:]))
 
 
-@xfail_bug("BUG-21", "MSG4/MSG5 are documented as 1 Hz but sent at 10 Hz")
-def test_tc_can_02_soc_and_hmi_at_1hz(bench):
-    """TC-CAN-02: 0x41D and 0x41E are sent every 1000 ms (CAN_Message_Packing.md)."""
+def test_tc_can_02_soc_and_hmi_at_10hz(bench):
+    """TC-CAN-02 (BUG-21, BMS-DEC-020): 0x41D and 0x41E are sent every 100 ms like 0x41A...0x41C."""
     boot(bench)
     t0 = bench.t
     bench.run_for(3.0)
     for cid in (BMS_MSG_SOC, BMS_MSG_HMI):
-        assert 2 <= len(frames(bench, "vcu", cid, t0)) <= 4
+        assert 27 <= len(frames(bench, "vcu", cid, t0)) <= 33
 
 
 def test_tc_can_03_pack_voltage_on_can(bench):
@@ -84,15 +83,16 @@ def test_tc_can_03_pack_voltage_on_can(bench):
     assert abs(dec["pack_voltage"] - bench.get("pack.voltage")) < 0.5
 
 
-@xfail_bug("BUG-08", "pack current is sent with discharge negative; documentation says discharge positive")
-def test_tc_can_04_current_sign_discharge_positive(bench):
-    """TC-CAN-04: discharge current is positive in 0x41A (CAN_Message_Packing.md sign convention)."""
+def test_tc_can_04_current_sign_charge_positive(bench):
+    """TC-CAN-04 (BUG-08, BMS-DEC-020): charge positive, discharge negative in 0x41A current and
+    0x41B power (SAE J1939 SPN 5920)."""
     boot(bench)
     close_hv(bench)
     bench.set("hv.drive_power_kw", 30)
     bench.run_for(1.0)
-    assert bench.get("pack.current_a") > 50
-    assert bench.nodes["vcu"].rx["voltage"]["pack_current"] > 50
+    assert bench.get("pack.current_a") > 50  # model: discharge positive
+    assert bench.nodes["vcu"].rx["voltage"]["pack_current"] < -50
+    assert bench.nodes["vcu"].rx["temp"]["pack_power_kw"] < -20
 
 
 def test_tc_can_05_no_garbage_when_battery_missing(make_bench):

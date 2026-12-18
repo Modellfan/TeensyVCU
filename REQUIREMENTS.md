@@ -119,12 +119,12 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-012 – BMS status messages
 - **Type:** interface · **Priority:** must · **Status:** draft
-- **Requirement:** The BMS must send 0x41A…0x41E with the content, scaling, sign convention (Q-05), CRC and 4-bit counter of `CAN_Message_Packing.md`; 0x41A…0x41C every 100 ms, 0x41D/0x41E every 1000 ms (Q-06). Pack voltage comes from IVT-S U1 (owner decision 2026-12-16, #122), independent of CMU availability. Other unavailable values are sent as defined "not available" values, never wrapped numbers.
+- **Requirement:** The BMS must send 0x41A…0x41E with the content, scaling, sign convention (charge positive, BMS-DEC-020), CRC and 4-bit counter of `CAN_Message_Packing.md`; 0x41A…0x41E every 100 ms (BMS-DEC-020). Pack voltage comes from IVT-S U1 (owner decision 2026-12-16, #122), independent of CMU availability. Other unavailable values are sent as defined "not available" values, never wrapped numbers.
 - **Acceptance:** 2 s trace: cycle times ± 10 %, all CRCs valid, counters continuous; pack voltage matches the latest accepted U1 within CAN quantisation (0.1 V), including after module loss; with all CMUs silent no temperature > 127 °C or cell voltage > max.
 - **U1 validity (implemented, owner approved 2026-12-16):** Accept only status-good, standard data frames with nonnegative U1 within the documented CAN range; retain the last accepted value (initial 0) and flag it invalid when unavailable, status/range invalid or older than 100 ms (owner-approved default). No CMU fallback. HMI power uses the same source and skips samples while U1 is invalid. No new automatic fault reaction is specified here.
 - **#122 evidence:** code inspection and target build only; no new SIL/hardware evidence. Existing TC-CAN-03 checks normal voltage, but does not prove module-loss or U1-validity behaviour.
-- **Implementation:** content/CRC/counter yes; sign (BUG-08) and cycle of 0x41D/0x41E (BUG-21) deviate; without any OPERATING module cell voltages and temperatures are sent as raw 0 (BUG-12 fixed 2026-12-18, owner), all casts saturate.
-- **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-04 fail; TC-CAN-05 passed 2026-12-18.
+- **Implementation:** content/CRC/counter, sign and cycle yes (BUG-08/-21 closed 2026-12-18 by BMS-DEC-020); without any OPERATING module cell voltages and temperatures are sent as raw 0 (BUG-12 fixed 2026-12-18, owner), all casts saturate.
+- **Evidence:** SIL TC-CAN-01, TC-CAN-03 passed; TC-CAN-02, TC-CAN-02, TC-CAN-04, TC-CAN-05 passed 2026-12-18.
 - **Issue #124 extension (implemented, owner reviewed and approved 2026-12-16):** Supplementary contactor telemetry must use the dedicated identifier and unchanged payload defined in `CAN_Message_Packing.md`, outside OpenInverter SDO request/reply identifiers. No copy may be sent on the old SDO-conflicting identifier.
 - **Additional acceptance:** From boot through OPEN, CLOSED, loaded operation and coil-supply fault, telemetry is standard Classical CAN, DLC 8, every 100 ms ± 10 ms; states, DTCs and flags retain their documented encoding. No BMS-originated frame uses the SDO ranges 0x580–0x5FF or 0x600–0x67F. Test: TC-CAN-08. Overall requirement remains draft; vehicle integration is not verified.
 - **Issue #125 extension (implemented 2026-12-17, owner chose the info frame):** The BMS must send its firmware version and the git commit of the build once per second as defined in `CAN_Message_Packing.md` (0x421). 0x41C byte 4 is the contactor manager's sequence state; its meaning is documented there (not the contact positions).
@@ -194,10 +194,10 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 
 ### BMS-REQ-021 – Energy values for the driver display
 - **Type:** functional · **Priority:** could · **Status:** draft
-- **Requirement:** The BMS must send average energy per hour (sign per Q-05), remaining energy (SOC × learned capacity) and remaining time (to empty when discharging, to full when charging) in 0x41E.
-- **Acceptance:** 30 kW discharge for 90 s → energy/hour ≈ +30 kWh/h (direction per Q-05), time to empty plausible; remaining energy at 50 % ≈ 14.5 kWh ± 10 %.
-- **Implementation:** remaining energy yes on `sil/soc-soh` (BUG-22 fixed); sign/time wrong (BUG-08).
-- **Evidence (2026-12-16, `sil/soc-soh`):** SIL TC-HMI-01 passed; TC-HMI-02 fails (xfail BUG-08).
+- **Requirement:** The BMS must send average energy per hour (charge positive, BMS-DEC-020), remaining energy (SOC × learned capacity) and remaining time (to empty when discharging, to full when charging) in 0x41E.
+- **Acceptance:** 30 kW discharge for 90 s → energy/hour ≈ −30 kWh/h (discharge negative), time to empty = remaining energy / power ± 5 %; remaining energy at 50 % ≈ 14.5 kWh ± 10 %.
+- **Implementation:** yes; remaining time direction fixed 2026-12-18 (BUG-08).
+- **Evidence (2026-12-18, master):** SIL TC-HMI-01, TC-HMI-02 passed.
 
 ### BMS-REQ-026 – Energy counters for the trip computer (#123)
 - **Type:** interface · **Priority:** should · **Status:** implemented (owner decision 2026-12-16 in #123, changed 2026-12-17: no storage in the BMS)

@@ -206,14 +206,15 @@ def test_tc_hmi_01_remaining_energy(bench):
     assert abs(wh - 0.5 * 345 * 7 * 12) < 0.1 * 0.5 * 345 * 7 * 12
 
 
-@xfail_bug("BUG-08", "HMI energy sign and time-to-full/empty are swapped (charge is positive internally)")
 def test_tc_hmi_02_time_remaining_when_driving(bench):
-    """TC-HMI-02: driving at ~30 kW gives positive energy per hour and a finite time-to-empty."""
+    """TC-HMI-02 (BUG-08, BMS-DEC-020): driving at ~30 kW gives negative energy per hour (discharge)
+    and the time to empty (remaining energy / power)."""
     boot(bench)
     set_soc_via_console(bench, 0.5)
     close_hv(bench)
     bench.set("hv.drive_power_kw", 30)
     bench.run_for(90.0)
     hmi = bench.nodes["vcu"].rx["hmi"]
-    assert hmi["energy_per_hour_kwh"] > 5
-    assert 0 < hmi["time_remaining_s"] < 3 * 3600
+    assert hmi["energy_per_hour_kwh"] < -5
+    expected = hmi["remaining_wh"] * 3600.0 / (-hmi["energy_per_hour_kwh"] * 1000.0)
+    assert abs(hmi["time_remaining_s"] - expected) < 0.05 * expected

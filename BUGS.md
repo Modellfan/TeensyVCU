@@ -37,7 +37,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-05 | – issue closed 2026-12-17 | **Not a bug:** BMS FAULT keeps the contactors closed and allows 50 A is required (BMS-DEC-012/-013) | SIL TC-FLT-02/-03 (pass as requirement) | [#89](https://github.com/Modellfan/TeensyVCU/issues/89) |
 | BUG-06 | – **fixed (master, 2026-12-18)** | Frozen current after a shunt fault: contactors can never open normally (waiting above 2 A itself is required, BMS-DEC-013) | SIL TC-FLT-04/-04b/-04c (pass), TC-CON-04 | [#90](https://github.com/Modellfan/TeensyVCU/issues/90) |
 | BUG-07 | high | SOC is corrected from OCV only while soc_cc ≤ 20 %: fresh start stuck at 20 %, over-estimates and mid-SOC drift never corrected | SIL TC-SOC-01; U TC-SOC-08/-09 – **fixed (master), issue closed 2026-12-17** | [#91](https://github.com/Modellfan/TeensyVCU/issues/91) |
-| BUG-08 | high | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
+| BUG-08 | – **closed (master, 2026-12-18, BMS-DEC-020)**: docs follow the code (charge positive), HMI time fixed | Current/power sign on CAN contradicts the CAN documentation; HMI energy sign and time are swapped | SIL TC-CAN-04, TC-HMI-02 | [#92](https://github.com/Modellfan/TeensyVCU/issues/92) |
 | BUG-09 | – **fixed (master, 2026-12-17)** | HV monitor latches FAULT on start-up frame order / open negative contactor | SIL TC-FLT-08/-09, TC-CON-09/-09b/-10 (pass) | [#93](https://github.com/Modellfan/TeensyVCU/issues/93) |
 | BUG-10 | – **fixed (master, 2026-12-18)** | CMU frames of IDs missing in the CRC table (module 4) are accepted without CRC | SIL TC-PROT-08 | [#94](https://github.com/Modellfan/TeensyVCU/issues/94) |
 | BUG-11 | – **fixed (master, 2026-12-18)** | A CMU sending only corrupt frames never times out | SIL TC-PROT-07 | [#95](https://github.com/Modellfan/TeensyVCU/issues/95) |
@@ -50,7 +50,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-18 | medium – **by design** (BMS-DEC-017) | Faults are latched until power cycle (shunt recovers since PR #83, BMS FAULT and SHUTDOWN stay latched) | SIL TC-CON-09/-10 | [#102](https://github.com/Modellfan/TeensyVCU/issues/102) |
 | BUG-19 | low | Shunt "1 s average" filter is not an average | review | [#103](https://github.com/Modellfan/TeensyVCU/issues/103) |
 | BUG-20 | medium | Vehicle state from the VCU is not range checked | SIL TC-VCU-03 | [#104](https://github.com/Modellfan/TeensyVCU/issues/104) |
-| BUG-21 | low | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
+| BUG-21 | – **closed (2026-12-18, BMS-DEC-020)**: docs changed to 10 Hz | 0x41D / 0x41E sent at 10 Hz, documented as 1 Hz | SIL TC-CAN-02 | [#105](https://github.com/Modellfan/TeensyVCU/issues/105) |
 | BUG-22 | medium | `BMS::soc` is never written: remaining energy is always 0 Wh | SIL TC-HMI-01 – **fixed (master), issue closed 2026-12-17** | [#106](https://github.com/Modellfan/TeensyVCU/issues/106) |
 | BUG-23 | low | Inconsistent capacity defaults (ECC document aligned with the code on `sil/soc-soh`) | review | [#107](https://github.com/Modellfan/TeensyVCU/issues/107) |
 | BUG-24 | low | Capacity learning repeats every second with the same anchor | U TC-SOH-03 – **fixed (master), issue closed 2026-12-17** | [#108](https://github.com/Modellfan/TeensyVCU/issues/108) |
@@ -236,14 +236,15 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
   correction on the OCV (`soc_ocv`) instead of `soc_cc`; correct `b` whenever a valid OCV and the
   estimate disagree by more than X % (flat OCV region: larger X or lower gain). Q-17.
 
-### BUG-08 – Sign conventions
+### BUG-08 – Sign conventions (closed 2026-12-18)
 - **Where:** `current.h:191` flips the IVT-S sign so that *charge is positive*; 0x41A
   (`battery_manager.cpp:534`) and 0x41B power use this value. `CAN_Message_Packing.md` states
   "positive for discharge". `update_energy_metrics()` (`:241-269`) uses the same sign, so
   "time remaining" is time-to-full while discharging and vice versa.
 - **Evidence:** SIL TC-CAN-04 (30 kW discharge → −48.7 A on CAN), TC-HMI-02 (driving at 30 kW
   → energy/hour −23.5 kWh, time 4445 s computed as time-to-full).
-- **Fix:** decide one convention (open question), then align code, DBC and documentation.
+- **Closed 2026-12-18 (BMS-DEC-020):** charge positive (SAE J1939 SPN 5920) as in the code; CAN
+  documentation and DBC follow; the HMI remaining time is now time to empty while discharging.
 
 ### BUG-09 – HV monitor latches FAULT during start-up (fixed 2026-12-17)
 - **Where:** `src/bms/hv_monitor.h:48-52`. As soon as the shunt is OPERATING (first *current*
