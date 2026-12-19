@@ -43,7 +43,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-11 | – **fixed (master, 2026-12-18)** | A CMU sending only corrupt frames never times out | SIL TC-PROT-07 | [#95](https://github.com/Modellfan/TeensyVCU/issues/95) |
 | BUG-12 | – **fixed (master, 2026-12-18)** | Sentinel values are sent on CAN when no module is OPERATING (e.g. 206 °C max temp) | SIL TC-CAN-05 | [#96](https://github.com/Modellfan/TeensyVCU/issues/96) |
 | BUG-13 | – **fixed (master, 2026-12-18)** | Battery CAN reader takes 1 frame / 2 ms: overflows with 8 modules, marginal with 7 | SIL TC-CMU-05 | [#97](https://github.com/Modellfan/TeensyVCU/issues/97) |
-| BUG-14 | medium | Console command `cs` blocks the main loop and latches a shunt timeout fault | SIL TC-FLT-10 | [#98](https://github.com/Modellfan/TeensyVCU/issues/98) |
+| BUG-14 | – **fixed (master, 2026-12-19)** | Console command `cs` blocks the main loop and latches a shunt timeout fault | SIL TC-FLT-10 | [#98](https://github.com/Modellfan/TeensyVCU/issues/98) |
 | BUG-15 | medium | `Contactor::setFeedbackDisabled(true)` maps output LOW to CLOSED | review | [#99](https://github.com/Modellfan/TeensyVCU/issues/99) |
 | BUG-16 | medium | Contactor manager DTC is overwritten instead of accumulated | SIL TC-CON-15 | [#100](https://github.com/Modellfan/TeensyVCU/issues/100) |
 | BUG-17 | medium | Timed precharge closes the positive contactor without checking the DC-link voltage; precharge relay stays closed | SIL TC-CON-12/-16 | [#101](https://github.com/Modellfan/TeensyVCU/issues/101) |
@@ -366,6 +366,10 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Evidence:** SIL TC-FLT-10 (IVT-S model with 5 ms command and 800 ms STORE answer delay).
 - **Fix:** allow only with HV off and handle as a state ("configuring"), or reset the shunt
   timeout afterwards; non-blocking implementation.
+- **Fixed 2026-12-19 (owner: solution B):** `cs` is refused unless the contactors are OPEN/INIT/FAULT;
+  afterwards the shunt and CMU frame timeouts are restarted and `scheduler.startNow()` prevents the
+  catch-up burst of missed tasks (it overflowed the battery CAN TX buffer → `DTC_PACK_CAN_SEND_ERROR`
+  → pack FAULT). The call still blocks 1–2 s (no non-blocking rewrite).
 
 ### BUG-15 – Feedback bypass maps output LOW to CLOSED
 - **Where:** `contactor.cpp:218` `digitalRead(_outputPin) == CONTACTOR_CLOSED_STATE ? CLOSED : OPEN`.

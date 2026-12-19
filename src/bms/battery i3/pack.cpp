@@ -480,6 +480,14 @@ bool BatteryPack::get_cell_temperature(byte cellIndex, float &temperature)
     }
 }
 
+void BatteryPack::restart_module_timeouts()
+{
+    for (int m = 0; m < numModules; m++)
+    {
+        modules[m].restart_timeout();
+    }
+}
+
 bool BatteryPack::has_valid_cell_data()
 {
     for (int m = 0; m < numModules; m++)

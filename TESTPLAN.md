@@ -46,7 +46,7 @@ The xfail convention: a test that describes required behaviour the firmware does
 | BMS-REQ-026 | TC-NRG-01 out/in split, TC-NRG-02 frame 0x420, TC-NRG-03 BMS restart and receiver rule, TC-NRG-04 power frames missing, TC-NRG-05 shunt silent 2 s, TC-NRG-06 Wh counter overflow (both directions), TC-NRG-07 shunt restart jump | S | 2026-12-17: TC-NRG-01…07 passed |
 | BMS-REQ-021 | TC-HMI-01 remaining energy, TC-HMI-02 time/sign | S | 2026-12-18: 2 passed |
 | BMS-REQ-022 | TC-SYS-01 start-up, TC-CON-17 reset with HV on, TC-CON-22 shutdown withdrawn = new start (#127, BUG-43) | S | passed; TC-CON-22 2026-12-17; P open (real boot time) |
-| BMS-REQ-023 | TC-XIL-02 console via API, TC-FLT-10 `cs` | S | 1 passed; TC-FLT-10 xfail (BUG-14) |
+| BMS-REQ-023 | TC-XIL-02 console via API, TC-FLT-10 `cs` without fault, TC-FLT-10b `cs` refused with HV on | S | 2026-12-19: 3 passed |
 | BMS-REQ-024 | TC-WDT-01 blocked loop → reset (needs watchdog model in the harness) | S/P | open |
 
 Bench tests (`xil/xilbench/tests`, `xil/teensy_bms/tests/test_xil_paths.py`): framework routing, parameters, scenarios, SLCAN codec, GVRET over TCP, vcan/cannelloni channels and bridge, simulated BMS against an external VCU via GVRET (TC-XIL-01), web API (TC-XIL-02), BMS and a separate VCU process on a shared virtual bus (TC-XIL-03), task trace with nominal periods and BTF export (TC-XIL-04), recorder completeness and exact parameter pulses (TC-XIL-05), state chart models against observed firmware transitions (TC-XIL-06), run store with all frames and exports (TC-XIL-07), playback over the websocket (TC-XIL-08), re-run identical up to the branch time incl. reset start state (TC-XIL-09).

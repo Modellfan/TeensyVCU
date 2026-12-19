@@ -217,8 +217,8 @@ IVT-S ───────────┐   BMW i3 CMU x7 ───┐        V
 ### BMS-REQ-023 – Diagnostic console
 - **Type:** diagnostics · **Priority:** should · **Status:** draft
 - **Requirement:** The BMS must offer a USB serial console with status output (pack, module, contactors, shunt, BMS, persistent data, boot diagnostics) and parameter changes. Commands that block or change the HV state must not disturb running supervision (Q-10 whether `c`/`o`/`b` are allowed in the vehicle).
-- **Acceptance:** each command of `h` answers within 100 ms; `cs` does not cause a fault (BUG-14).
-- **Evidence:** SIL TC-XIL-02 (help), TC-CON-11 (`E 9 1`), TC-PER-01 passed; TC-FLT-10 fails.
+- **Acceptance:** each command of `h` answers within 100 ms; `cs` does not cause a fault and is refused while the contactors are closed or switching (BUG-14).
+- **Evidence:** SIL TC-XIL-02 (help), TC-CON-11 (`E 9 1`), TC-PER-01 passed; TC-FLT-10/-10b passed 2026-12-19 (BUG-14 fixed).
 
 ### BMS-REQ-024 – Watchdog policy
 - **Type:** safety · **Priority:** must · **Status:** implemented (owner policy confirmed #127, 2026-12-16; not hardware-verified)

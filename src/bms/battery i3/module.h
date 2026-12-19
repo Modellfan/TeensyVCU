@@ -36,6 +36,7 @@ public:
     // Runnables
     void process_message(CANMessage &msg);
     void check_alive();
+    void restart_timeout() { lastUpdate = millis(); } // after a blocking console command (BUG-14)
 
     // Our state
     STATE_CMU getState();

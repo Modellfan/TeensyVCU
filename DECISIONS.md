@@ -16,7 +16,7 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing)
 - **Requirements:** BMS-REQ-001, -005, -008, -012
 - **Decision:** one `loop()` with TaskScheduler tasks (2 ms CAN read, 10 ms shunt timeout/HV monitor, 13 ms CMU poll, 20 ms contactors, 100 ms state machine and messages, 1000 ms SOC/limits/balancing); shunt frames are read in every loop pass.
-- **Consequences:** any blocking call (console `cs`, BUG-14) stops all supervision; there is no watchdog (BUG-28). Timing is reproducible on the PC (the real TaskScheduler compiles on the host).
+- **Consequences:** any blocking call stops all supervision; the only one, console `cs`, is allowed only with the contactors open and restarts the frame timeouts and the scheduler timing afterwards (BUG-14, 2026-12-19); there is no watchdog (BUG-28). Timing is reproducible on the PC (the real TaskScheduler compiles on the host).
 
 ## BMS-DEC-003 – IVT-S U3 shunt with results little-endian and sign "charge positive" (existing)
 - **Status:** accepted (existing) – sign convention under review (Q-05)

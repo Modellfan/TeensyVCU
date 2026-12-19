@@ -801,8 +801,19 @@ void serial_console() {
             case 'c':
                 if (Serial.available() && Serial.peek() == 's') {
                     Serial.read();
+                    // Blocks ~1-2 s (no contactor supervision, no VCU messages): only with HV off (BUG-14).
+                    const Contactormanager::State cm = contactor_manager.getState();
+                    if (cm != Contactormanager::OPEN && cm != Contactormanager::INIT &&
+                        cm != Contactormanager::FAULT) {
+                        console.println("Shunt configuration refused: open the contactors first.");
+                        break;
+                    }
                     console.println("Configuring shunt...");
                     const bool ok = shunt.configure_shunt();
+                    // The blocking pause is no device failure: restart the frame timeouts (BUG-14).
+                    shunt.restartTimeout();
+                    batteryPack.restart_module_timeouts();
+                    scheduler.startNow(); // no catch-up burst of missed tasks (CMU polls overflow the TX buffer)
                     console.println(ok ? "Shunt configured." : "Shunt configuration failed.");
                 } else {
                     console.println("Closing contactors...");

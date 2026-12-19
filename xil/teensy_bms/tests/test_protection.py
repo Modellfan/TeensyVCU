@@ -357,7 +357,6 @@ def test_tc_flt_09_voltage_match_after_boot_order(make_bench):
     assert ok and g(bench, "dut.contactor.dtc") == 0
 
 
-@xfail_bug("BUG-14", "console 'cs' blocks the main loop and the shunt times out -> BMS FAULT")
 def test_tc_flt_10_shunt_configuration_without_fault(bench):
     """TC-FLT-10: configuring the shunt from the console does not latch a BMS fault."""
     boot(bench)
@@ -365,6 +364,17 @@ def test_tc_flt_10_shunt_configuration_without_fault(bench):
     bench.run_for(8.0)
     assert "Shunt configured." in bench.nodes["dut"].console.text()
     assert g(bench, "dut.bms.state") == BMS_OPERATING
+
+
+def test_tc_flt_10b_shunt_configuration_refused_with_hv_on(bench):
+    """TC-FLT-10b (BUG-14): with the contactors closed 'cs' is refused (it blocks the main loop)."""
+    boot(bench)
+    close_hv(bench)
+    bench.nodes["dut"].write_console("cs")
+    bench.run_for(2.0)
+    text = bench.nodes["dut"].console.text()
+    assert "refused" in text and "Configuring shunt" not in text
+    assert g(bench, "dut.bms.state") == BMS_OPERATING and g(bench, "dut.contactor.state") == CM_CLOSED
 
 
 def test_tc_flt_11_can_send_error_does_not_fault(bench):

@@ -474,6 +474,16 @@ public:
     param::wh = 0.0f;
   }
 
+  // configure_shunt() blocks and discards result frames: restart the frame timeout afterwards so
+  // the gap is not taken as a shunt failure (BUG-14).
+  void restartTimeout()
+  {
+    if (_last_valid_ms > 0)
+    {
+      _last_valid_ms = millis();
+    }
+  }
+
   bool configure_shunt()
   {
     Serial.println("IVT-S shunt config: start");
