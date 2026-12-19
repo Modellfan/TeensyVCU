@@ -130,8 +130,8 @@ Gate the anchors on soc_ocv instead of soc_cc (BUG-07, BUG-40)?
 15 % and recovers to 13.7 % after 60 s (U TC-SOC-10). Real i3 cells relax over minutes. Measure the
 relaxation once on the car (voltage log after a drive) and choose rest time / threshold from it?
 
-**Q-18 Shunt counter across BMS resets.** Store the IVT-S absolute As counter with the record
-(fixes BUG-37) – ok?
+**Q-18 Shunt counter across BMS resets – decided 2026-12-19 (owner): not stored.** The first
+counter value after the BMS start is the zero point (BUG-37); charge since the last store is lost.
 
 **Q-19 HMI values.** Remaining energy = SOC × learned capacity Wh? Time = to empty when
 discharging, to full when charging? Average window 60 s ok?

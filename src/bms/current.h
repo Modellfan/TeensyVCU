@@ -358,6 +358,13 @@ public:
             param::as_rebase_count++;
           }
         }
+        else
+        {
+          // First counter value after the BMS start is the zero point: the persistent data were
+          // stored with q = 0, and the shunt may have kept counting during a BMS-only reset
+          // (BUG-37). Charge counted between the last store and the reset is not recovered.
+          _as_offset_As = as_abs - _as_As;
+        }
         _have_as_abs = true;
         _last_as_abs = as_abs;
         _last_as_ms = now;

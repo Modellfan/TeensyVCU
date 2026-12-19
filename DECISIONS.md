@@ -22,7 +22,7 @@ Status: `proposed`, `accepted` (confirmed by the owner, or existing implementati
 - **Status:** accepted (existing) – sign convention under review (Q-05)
 - **Requirements:** BMS-REQ-005, -012
 - **Decision:** IVT-S default IDs 0x521…0x528, cyclic results configured once by console `cs` (little-endian payload); the firmware flips the sign so that charge current is positive; the As counter is rebased in software (`resetAs()`).
-- **Consequences:** this charge-positive sign is the CAN convention (BMS-DEC-020); the software offset is lost on a BMS-only reset (BUG-37).
+- **Consequences:** this charge-positive sign is the CAN convention (BMS-DEC-020); after a BMS start the first As counter value is the zero point (BUG-37, 2026-12-19), so a BMS-only reset restarts at the stored SOC and loses only the charge counted since the last store.
 
 ## BMS-DEC-004 – BMW i3 CMU protocol with learned per-ID CRC table (existing)
 - **Status:** accepted (existing)

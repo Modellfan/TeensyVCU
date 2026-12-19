@@ -66,7 +66,7 @@ Nothing has been verified on real hardware. Nothing in `src/` was changed.
 | BUG-34 | info | Several functions are empty stubs or dead code | review | [#118](https://github.com/Modellfan/TeensyVCU/issues/118) |
 | BUG-35 | low | Code_Reference.md and other documentation are outdated | review | [#119](https://github.com/Modellfan/TeensyVCU/issues/119) |
 | BUG-36 | low | Shunt result byte order relies on a manual `cs` configuration | review | [#120](https://github.com/Modellfan/TeensyVCU/issues/120) |
-| BUG-37 | high | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
+| BUG-37 | – **fixed (master, 2026-12-19)** | SOC jumps after a BMS-only reset (shunt As counter not rebased) | SIL TC-SOC-04 | [#121](https://github.com/Modellfan/TeensyVCU/issues/121) |
 | BUG-38 | high | Contactor telemetry overlaps OpenInverter SDO node 1; fixed, owner approved 2026-12-16 | SIL TC-CAN-08 (see dated entry below) | [#124](https://github.com/Modellfan/TeensyVCU/issues/124) |
 | BUG-39 | critical | CMU loss silently lowers reported pack voltage; U1 source/comparison prepared for review, vehicle cause still open | code inspection, target build; no new SIL | [#122](https://github.com/Modellfan/TeensyVCU/issues/122) |
 | BUG-40 | medium | Capacity learning is gated by soc_cc: an over-estimated capacity is never corrected | U TC-SOH-04 – **fixed on `sil/soc-soh`** | – (not filed yet) |
@@ -297,6 +297,9 @@ TC-SOC-08/-09 pass; TC-SOC-12 checks that a 3 % deviation is left alone.
 - **Evidence:** SIL TC-SOC-04: 6000 As counted before the store → SOC 50.0 % → 47.7 % after reboot.
 - **Open question:** is the shunt always powered together with the Teensy? Otherwise store
   the shunt counter itself (or reset the IVT-S counter by command).
+- **Fixed 2026-12-19 (owner: solution B):** the first As counter value after the BMS start is the
+  zero point (`current.h`). A reset restarts at the last stored SOC; charge counted since the last
+  store is not recovered (TC-SOC-04b).
 
 ### BUG-40 – Capacity learning cannot correct an over-estimated capacity
 **Fixed on branch `sil/soc-soh` (2026-12-16, not yet on `master`).** High anchor gated on `soc_ocv ≥ 80 %`; TC-SOH-04 passes.

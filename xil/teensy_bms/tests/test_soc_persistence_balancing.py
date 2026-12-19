@@ -56,11 +56,10 @@ def test_tc_soc_03_soc_persists_over_power_cycle(bench):
     assert abs(g(bench, "dut.cc.soc_cc") - s_before) < 0.005
 
 
-@xfail_bug("BUG-37", "SOC jumps after a BMS-only reset because the shunt's absolute As counter is not rebased")
 def test_tc_soc_04_bms_only_reset(bench):
     """TC-SOC-04: BMS reboots (watchdog, USB) while the shunt keeps counting: SOC stays consistent.
-    The shunt counted 6000 As before the last store; after the reboot the firmware takes the absolute
-    shunt counter as q again and the SOC jumps by 6000 As / C (about 2 %)."""
+    The shunt counted 6000 As before the last store; after the reboot the first shunt counter value
+    is the zero point again (BUG-37), so the SOC stays at the stored value."""
     boot(bench)
     close_hv(bench)
     bench.set("hv.drive_power_kw", 31.5)
@@ -73,6 +72,25 @@ def test_tc_soc_04_bms_only_reset(bench):
     boot(bench)
     bench.run_for(2.0)
     assert abs(g(bench, "dut.cc.soc_cc") - s_before) < 0.005
+
+
+def test_tc_soc_04b_reset_while_driving_restarts_at_stored_soc(bench):
+    """TC-SOC-04b (BUG-37, solution B): a BMS-only reset during driving restarts at the last stored
+    SOC; the charge counted since the last store is lost (accepted by the owner, 2026-12-19), there
+    is no jump beyond it."""
+    boot(bench)
+    set_soc_via_console(bench, 0.5)  # store at 50 %
+    s_stored = g(bench, "dut.cc.soc_cc")
+    close_hv(bench)
+    bench.set("hv.drive_power_kw", 31.5)
+    bench.run_for(60.0)
+    bench.set("hv.drive_power_kw", 0)
+    bench.run_for(2.0)
+    assert g(bench, "dut.cc.soc_cc") < s_stored - 0.005  # SOC fell while driving
+    bench.nodes["dut"].power_cycle()  # shunt keeps its counter
+    boot(bench)
+    bench.run_for(2.0)
+    assert abs(g(bench, "dut.cc.soc_cc") - s_stored) < 0.005
 
 
 @pytest.mark.parametrize("ocv,temp,expected", [(3.45, 25, 5.35), (3.45, -10, 3.78), (3.40, 25, 0.0), (3.60, 40, 26.36)])
